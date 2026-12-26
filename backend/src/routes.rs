@@ -54,10 +54,11 @@ pub struct AppState {
     pub static_dir: Option<PathBuf>,
     pub index_html: Option<String>,
     pub app_url: Option<String>,
+    pub prefetch: bool,
 }
 
 fn spawn_media_prefetch(state: Arc<AppState>, token: MediaToken) {
-    if !state.media_cache.try_begin_prefetch(&token.u) {
+    if !state.prefetch || !state.media_cache.try_begin_prefetch(&token.u) {
         return;
     }
 

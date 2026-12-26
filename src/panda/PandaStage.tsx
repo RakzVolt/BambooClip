@@ -8,15 +8,17 @@ export default function PandaStage({ api }: { api: RefObject<PandaApi | null> })
 
   useEffect(() => {
     let gone = false
-    import('./engine')
+    const start = () => import('./engine')
       .then(({ createPanda }) => {
         if (gone || !host.current) return
         api.current = createPanda(host.current)
         setState('ready')
       })
       .catch(() => setState('flat'))
+    const timer = window.setTimeout(start, 250)
     return () => {
       gone = true
+      clearTimeout(timer)
       api.current?.dispose()
       api.current = null
     }
@@ -24,8 +26,7 @@ export default function PandaStage({ api }: { api: RefObject<PandaApi | null> })
 
   return (
     <div id="face" ref={host} className={`pet ${state}`} role="img" aria-label="3D panda mascot holding bamboo">
-      {state === 'loading' && <span className="paw-loader" aria-hidden="true"><i /><i /><i /></span>}
-      {state === 'flat' && <img src="/icon-512.png" alt="" />}
+      {state !== 'ready' && <img src="/icon-192.png" alt="" width="192" height="192" />}
     </div>
   )
 }

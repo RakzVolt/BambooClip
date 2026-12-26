@@ -4,9 +4,8 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/*.rs": {
-      "maxDuration": 30,
-      "memory": 1024
+    "api/index.rs": {
+      "maxDuration": 60
     }
   },
   "headers": [
@@ -48,7 +47,7 @@
     },
     {
       "source": "/api/(.*)",
-      "destination": "/api/$1"
+      "destination": "/api/index"
     }
   ]
 }

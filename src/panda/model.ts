@@ -1,7 +1,7 @@
 // Builds the panda: furry body, paws with pads, a face that can act, and its props.
 import {
   BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Mesh,
-  MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, type Material, type Object3D, PlaneGeometry, Shape,
+  MeshBasicMaterial, MeshStandardMaterial, type Material, type Object3D, PlaneGeometry, Shape,
   SphereGeometry, Sprite, SpriteMaterial, TorusGeometry, TubeGeometry, Vector3,
 } from 'three'
 import { Fur, type Painter } from './fur'
@@ -14,7 +14,7 @@ const BROWN = new Color('#232a27'), EAR = new Color('#6a4556'), EARDEEP = new Co
 
 const std = (color: string, roughness = .75, extra: Partial<ConstructorParameters<typeof MeshStandardMaterial>[0]> = {}) =>
   new MeshStandardMaterial({ color, roughness, ...extra })
-const gloss = (color: string, roughness = .18) => new MeshPhysicalMaterial({ color, roughness, clearcoat: 1, clearcoatRoughness: .08 })
+const gloss = (color: string, roughness = .18) => new MeshStandardMaterial({ color, roughness })
 
 function add<T extends Object3D>(parent: Object3D, child: T, x = 0, y = 0, z = 0) {
   child.position.set(x, y, z)
@@ -41,7 +41,7 @@ export interface EyeRig { root: Group; ball: Group; lid: Mesh; arc: Group; close
 export type Glyph = 'z' | 'note' | 'dot' | 'anger' | 'sweat' | 'swirl'
 
 export interface Rig {
-  root: Group; body: Group; head: Group; ears: [Group, Group]; waveArm: Group; tail: Group; bell: Group; scarfTail: Group
+  root: Group; body: Group; head: Group; ears: [Group, Group]; waveArm: Group; elbow: Group; feet: Group[]; tail: Group; bell: Group; scarfTail: Group
   nose: Group; eyes: [EyeRig, EyeRig]; blush: Mesh[]; brows: Group; droop: Group; hearts: Group; shades: Group; tongue: Group
   leaves: Group[]; glyphs: Record<Glyph, Sprite[]>; bamboo: Group
   butterfly: Group; wings: [Group, Group]; falling: Group
@@ -75,6 +75,7 @@ export function buildPanda(fur: Fur): Rig {
 
   // ---- body, tail and hind legs
   const body = add(root, new Group())
+  const feet: Group[] = []
   const torso = blob(d => v3(d.x * 1.04 * (1 + .13 * Math.max(0, -d.y)), d.y * 1.0, d.z * (.86 + .07 * Math.max(0, d.z) * Math.max(0, -d.y))), 80, 60)
   furry(body, torso, p => {
     const band = smooth(.3, .42, p.y - .1 * p.x * p.x)
@@ -88,6 +89,7 @@ export function buildPanda(fur: Fur): Rig {
   for (const side of [-1, 1] as const) {
     furry(body, limb([v3(side * .5, .66, -.05), v3(side * .84, .54, .42), v3(side * .98, .5, .8)], t => .45 - .06 * t), plain(BLACK))
     const foot = part('foot', body, side * 1.02, .52, .92)
+    feet.push(foot)
     foot.rotation.set(-.08, side * .2, side * -.14)
     furry(foot, ball(.45, .47, .3, 56, 44), pawFur(.45, .47))
     dressPaw(foot, .45, .47, .3, 5, 2.35, 1, 1.06)
@@ -199,7 +201,7 @@ export function buildPanda(fur: Fur): Rig {
     const cap = new SphereGeometry(rim, 48, 24, 0, Math.PI * 2, 0, angle).rotateX(Math.PI / 2)
     const pos = cap.getAttribute('position'), uv = cap.getAttribute('uv')
     for (let i = 0; i < pos.count; i++) uv.setXY(i, .5 + pos.getX(i) / (2 * rim * Math.sin(angle)), .5 + pos.getY(i) / (2 * rim * Math.sin(angle)))
-    eyeball.add(new Mesh(cap, new MeshPhysicalMaterial({ map: irisMap, roughness: .2, clearcoat: 1, emissive: '#ffffff', emissiveMap: irisMap, emissiveIntensity: .22 })))
+    eyeball.add(new Mesh(cap, new MeshStandardMaterial({ map: irisMap, roughness: .2, emissive: '#ffffff', emissiveMap: irisMap, emissiveIntensity: .22 })))
 
     const glints = add(eye, new Group())
     for (const [x, y, size] of [[.062, .072, .04], [-.062, -.05, .019], [.082, -.035, .01]] as const)
@@ -322,7 +324,7 @@ export function buildPanda(fur: Fur): Rig {
   heartShape.moveTo(0, -.17)
   heartShape.bezierCurveTo(-.3, .02, -.2, .26, 0, .11)
   heartShape.bezierCurveTo(.2, .26, .3, .02, 0, -.17)
-  const love = new MeshPhysicalMaterial({ color: '#ff3b6b', emissive: '#7a0024', roughness: .2, clearcoat: 1 })
+  const love = new MeshStandardMaterial({ color: '#ff3b6b', emissive: '#7a0024', roughness: .2 })
   const hearts = add(skull, new Group())
   eyes.forEach(e => {
     const h = new Mesh(new ExtrudeGeometry(heartShape, { depth: .04, bevelThickness: .045, bevelSize: .03, bevelSegments: 4, curveSegments: 24 }).center(), love)
@@ -337,7 +339,7 @@ export function buildPanda(fur: Fur): Rig {
   lens.quadraticCurveTo(0, .19, .27, .1)
   lens.quadraticCurveTo(.27, -.21, 0, -.2)
   lens.quadraticCurveTo(-.27, -.21, -.27, .1)
-  const smoke = new MeshPhysicalMaterial({ color: '#0a0912', roughness: .04, clearcoat: 1, metalness: .4 })
+  const smoke = new MeshStandardMaterial({ color: '#0a0912', roughness: .04, metalness: .4 })
   const rims = eyes.map((e, i) => {
     const g = add(shades, new Group())
     g.position.copy(e.root.position).add(v3((i ? 1 : -1) * .02, 0, .27))
@@ -351,8 +353,11 @@ export function buildPanda(fur: Fur): Rig {
 
   // ---- the arm that waves
   const waveArm = add(root, new Group(), -.76, 1.52, .22)
-  furry(waveArm, limb([v3(0, 0, 0), v3(-.08, -.32, .48), v3(.22, -.55, .74)], t => .33 - .06 * t), plain(BLACK))
-  const wavePaw = part('paw', waveArm, .27, -.6, .84)
+  // dua ruas dengan siku supaya lengan bisa menekuk
+  furry(waveArm, limb([v3(0, 0, 0), v3(-.05, -.18, .26), v3(-.04, -.32, .47)], t => .33 - .02 * t), plain(BLACK))
+  const elbow = add(waveArm, new Group(), -.04, -.32, .47)
+  furry(elbow, limb([v3(0, 0, 0), v3(.11, -.13, .15), v3(.26, -.23, .27)], t => .31 - .04 * t), plain(BLACK))
+  const wavePaw = part('paw', elbow, .31, -.28, .37)
   wavePaw.rotation.set(-.12, -.1, .45)
   furry(wavePaw, ball(.33, .33, .25, 52, 40), pawFur(.33, .33))
   dressPaw(wavePaw, .33, .33, .25, 4, 2.0, -1, .94)
@@ -362,7 +367,7 @@ export function buildPanda(fur: Fur): Rig {
   const held = add(stick, new Group(), -.74, -1.54, -.16)
   const bamboo = part('bamboo', held, 1.68, 0, .62)
   bamboo.rotation.z = -.035
-  const bark = new MeshPhysicalMaterial({ map: tex.stalk(), roughness: .38, clearcoat: .6 })
+  const bark = new MeshStandardMaterial({ map: tex.stalk(), roughness: .38 })
   const node = std('#a9dc62', .5)
   const joints = [0, .78, 1.62, 2.44, 3.2, 3.76]
   joints.slice(1).forEach((top, i) => {
@@ -390,7 +395,7 @@ export function buildPanda(fur: Fur): Rig {
     }
     g.setAttribute('color', new BufferAttribute(colors, 3))
     g.computeVertexNormals()
-    holder.add(new Mesh(g, new MeshPhysicalMaterial({ vertexColors: true, roughness: .45, clearcoat: .35, side: DoubleSide })))
+    holder.add(new Mesh(g, new MeshStandardMaterial({ vertexColors: true, roughness: .45, side: DoubleSide })))
     holder.add(tube([0, .25, .5, .75, .97].map(k => spine(k).add(v3(0, 0, .012))), .008, rib))
     return holder
   }
@@ -459,5 +464,5 @@ export function buildPanda(fur: Fur): Rig {
   }
 
   const shadesGrip = rims[0]!.clone().add(v3(-.27, -.02, 0))
-  return { root, butterfly, wings, falling, stick, snack, skull, wavePaw, shadesGrip, body, head, ears, waveArm, tail, bell, scarfTail, nose, eyes, blush, brows, droop, hearts, shades, tongue, leaves, glyphs, bamboo, setMouth, mouthFrom }
+  return { root, butterfly, wings, falling, stick, snack, skull, wavePaw, shadesGrip, body, head, ears, waveArm, elbow, feet, tail, bell, scarfTail, nose, eyes, blush, brows, droop, hearts, shades, tongue, leaves, glyphs, bamboo, setMouth, mouthFrom }
 }

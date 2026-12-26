@@ -26,6 +26,13 @@ const faq: [string, string][] = [
   ['Where does the file go?', 'To your browser’s Downloads folder. On iPhone, look in the Files app.'],
   ['Why won’t my link work?', 'The post may be private or deleted. Check that it still opens, then copy the link again from TikTok’s Share menu.'],
   ['Can I use the videos anywhere?', 'The video still belongs to the person who made it. Ask them before you post it again.'],
+  ['Can I download only the sound?', 'Yes. After the link is read, pick the MP3 option and save it.'],
+  ['Can it save photo posts?', 'Yes. Save one picture or all of them. Live Photos are included.'],
+  ['Why is it not in HD?', 'HD shows up only when TikTok has an HD copy of that video.'],
+  ['My download says the link expired. What now?', 'Media links only last a while. Paste the TikTok link again to get a fresh one.'],
+  ['Why does it say too many requests?', 'There is a limit on how fast you can fetch. Wait a minute, then try again.'],
+  ['Can I download a private video?', 'No. It only reads posts that are public.'],
+  ['Where is the file on my phone?', 'Usually in the Downloads folder or in your browser’s download list.'],
 ]
 
 // The panda's speech bubble, typed out as its state changes.
@@ -38,10 +45,10 @@ function Bubble({ text, tone }: { text: string; tone: string }) {
 }
 
 function Faq({ q, a, open, toggle }: { q: string; a: string; open: boolean; toggle: () => void }) {
-  return <motion.div className={`faq spot${open ? ' open' : ''}`} variants={rise}>
+  return <motion.div className={`faq spot${open ? ' open' : ''}`} variants={rise} initial="hidden" whileInView="show" viewport={{ once: true, amount: .35 }}>
     <button type="button" aria-expanded={open} onClick={toggle}><span>{q}</span><i className="plus" /></button>
     <AnimatePresence initial={false}>{open && <motion.div className="answer" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
-      <motion.p initial={{ y: -10, filter: 'blur(6px)' }} animate={{ y: 0, filter: 'blur(0px)' }}>{a}</motion.p>
+      <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }}>{a}</motion.p>
     </motion.div>}</AnimatePresence>
   </motion.div>
 }
@@ -172,7 +179,7 @@ export default function App() {
         <Reveal text="How to download" />
         <motion.ol className="steps" initial="hidden" whileInView="show" viewport={{ once: true, amount: .2 }} variants={{ show: { transition: { staggerChildren: .22 } } }}>
           <motion.i className="stem" aria-hidden="true" variants={{ hidden: { '--grow': 0 }, show: { '--grow': 1, transition: { duration: 1.2, ease: 'easeInOut' } } }} />
-          {steps.map(([i, t, d], n) => <motion.li key={t} variants={rise}>
+          {steps.map(([i, t, d], n) => <motion.li key={t} variants={rise} initial="hidden" whileInView="show" viewport={{ once: true, amount: .35 }}>
             <span className="node">{n + 1}</span>
             <div className="card spot"><span className="badge-ic"><Icon name={i} /></span><div><h3>{t}</h3><p>{d}</p></div></div>
           </motion.li>)}
@@ -181,20 +188,20 @@ export default function App() {
 
       <section>
         <Reveal text="What you can save" />
-        <motion.div className="kinds" initial="hidden" whileInView="show" viewport={{ once: true, amount: .2 }} variants={{ show: { transition: { staggerChildren: .14 } } }}>
-          {kinds.map(([i, t, d], n) => <motion.article key={t} className={`kind spot k${n}`} variants={rise} whileHover={{ y: -8 }}
+        <div className="kinds">
+          {kinds.map(([i, t, d], n) => <motion.article key={t} className={`kind spot k${n}`} variants={rise} initial="hidden" whileInView="show" viewport={{ once: true, amount: .35 }} whileHover={{ y: -8 }}
             onPointerMove={e => { if (e.pointerType !== 'mouse') return; const b = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--rx', ((e.clientY - b.y) / b.height - .5) * -9 + 'deg'); e.currentTarget.style.setProperty('--ry', ((e.clientX - b.x) / b.width - .5) * 9 + 'deg') }}
             onPointerLeave={e => { e.currentTarget.style.setProperty('--rx', '0deg'); e.currentTarget.style.setProperty('--ry', '0deg') }}>
             <div className="tilt"><span className="big-ic"><Icon name={i} /></span><h3>{t}</h3><p>{d}</p></div>
           </motion.article>)}
-        </motion.div>
+        </div>
       </section>
 
       <section>
         <Reveal text="Questions people ask" />
-        <motion.div className="faqs" initial="hidden" whileInView="show" viewport={{ once: true, amount: .2 }} variants={{ show: { transition: { staggerChildren: .09 } } }}>
+        <div className="faqs">
           {faq.map(([q, a], n) => <Faq key={q} q={q} a={a} open={asked === n} toggle={() => { setAsked(asked === n ? -1 : n); feel('think', 1500) }} />)}
-        </motion.div>
+        </div>
       </section>
 
       <footer>

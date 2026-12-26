@@ -36,7 +36,7 @@ pub fn build_http_client() -> reqwest::Client {
         .expect("failed to construct reqwest HTTP client")
 }
 
-fn build_state(config: &AppConfig) -> Arc<AppState> {
+fn build_state(config: &AppConfig, prefetch: bool) -> Arc<AppState> {
     let index_html = config
         .static_dir
         .as_ref()
@@ -61,13 +61,14 @@ fn build_state(config: &AppConfig) -> Arc<AppState> {
         static_dir: config.static_dir.clone(),
         index_html,
         app_url: config.app_url.clone(),
+        prefetch,
     })
 }
 
 pub fn build_router(config: AppConfig) -> Router {
     let static_dir = config.static_dir.clone();
     let is_prod = config.is_prod;
-    let state = build_state(&config);
+    let state = build_state(&config, true);
 
     let mut router = Router::new()
         .route("/api", any(handle_health))
@@ -92,39 +93,21 @@ pub fn build_router(config: AppConfig) -> Router {
         .with_state(state)
 }
 
-/// Single-endpoint Axum routers for native Vercel Rust serverless functions (`api/*.rs`).
-pub fn build_vercel_health_router() -> Router {
+/// Satu router untuk satu Vercel Function (`api/index.rs`).
+/// Prefetch dimatikan: instance serverless bisa dibekukan setelah respons terkirim.
+pub fn build_vercel_router() -> Router {
     let config = AppConfig {
         is_prod: true,
         ..AppConfig::default()
     };
-    let state = build_state(&config);
+    let state = build_state(&config, false);
     Router::new()
-        .fallback(any(handle_health))
-        .layer(middleware::from_fn_with_state(true, apply_security_headers))
-        .with_state(state)
-}
-
-pub fn build_vercel_info_router() -> Router {
-    let config = AppConfig {
-        is_prod: true,
-        ..AppConfig::default()
-    };
-    let state = build_state(&config);
-    Router::new()
-        .fallback(any(handle_info))
-        .layer(middleware::from_fn_with_state(true, apply_security_headers))
-        .with_state(state)
-}
-
-pub fn build_vercel_download_router() -> Router {
-    let config = AppConfig {
-        is_prod: true,
-        ..AppConfig::default()
-    };
-    let state = build_state(&config);
-    Router::new()
-        .fallback(any(handle_download))
+        .route("/api", any(handle_health))
+        .route("/api/", any(handle_health))
+        .route("/api/index", any(handle_health))
+        .route("/api/info", any(handle_info))
+        .route("/api/dl", any(handle_download))
+        .fallback(any(handle_api_not_found))
         .layer(middleware::from_fn_with_state(true, apply_security_headers))
         .with_state(state)
 }

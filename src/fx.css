@@ -124,3 +124,16 @@ footer button:hover{background:var(--ink);color:var(--night);translate:0 -3px}
 .theme{width:50px;height:50px;border-radius:18px;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;transition:border-radius .3s,background .2s}
 .theme:hover{border-radius:50%;background:var(--chip)}
 .theme svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;overflow:visible}
+
+/* FAQ: teks panjang membungkus, ikon tidak tergencet */
+.faq{min-width:0;overflow:hidden}
+.faq button>:first-child{min-width:0;overflow-wrap:anywhere}
+.faq button>:last-child{flex:none}
+.faq .answer p{overflow-wrap:anywhere;line-height:1.6;padding-bottom:4px}
+.faqs{width:100%;padding-bottom:env(safe-area-inset-bottom,0px)}
+/* HP: tanpa blur latar, partikel lebih sedikit */
+@media(pointer:coarse){
+  .box,.result,.pop{backdrop-filter:none}
+  .fly:nth-of-type(n+7),.drift:nth-of-type(n+4){display:none}
+  .fly{box-shadow:none}
+}

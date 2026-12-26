@@ -3,6 +3,8 @@
 import { BufferGeometry, CapsuleGeometry, CatmullRomCurve3, SphereGeometry, Vector3 } from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
+const DETAIL = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? .4 : .55
+
 export const v3 = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
 export const dirOf = (x: number, y: number, z: number) => v3(x, y, z).normalize()
 export const smooth = (a: number, b: number, x: number) => {
@@ -25,12 +27,13 @@ function weld(g: BufferGeometry, reshape: (p: Vector3) => void) {
 }
 
 /** A sphere reshaped by a function of the direction from its centre. */
-export const blob = (shape: (d: Vector3) => Vector3, w = 48, h = 36) => weld(new SphereGeometry(1, w, h), p => p.copy(shape(p.normalize())))
+export const blob = (shape: (d: Vector3) => Vector3, w = 48, h = 36) => weld(new SphereGeometry(1, Math.ceil(w * DETAIL), Math.ceil(h * DETAIL)), p => p.copy(shape(p.normalize())))
 
 export const ball = (a: number, b: number, c: number, w = 32, h = 24) => blob(d => v3(d.x * a, d.y * b, d.z * c), w, h)
 
 /** A rounded tube along a curve, with its radius given along the way. */
 export function limb(points: Vector3[], radius: (t: number) => number, radial = 32, along = 24) {
+  radial = Math.ceil(radial * DETAIL)
   const curve = new CatmullRomCurve3(points)
   const frames = curve.computeFrenetFrames(along, false)
   return weld(new CapsuleGeometry(1, 1, 10, radial, along), p => {
