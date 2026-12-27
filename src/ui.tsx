@@ -93,25 +93,6 @@ export function Reveal({ text }: { text: string }) {
 // Button text that rolls over letter by letter on hover.
 export const Roll = ({ text }: { text: string }) => <span className="roll" aria-label={text}>{[...text].map((c, n) => <span key={n} aria-hidden="true" style={{ '--i': n } as CSSProperties} data-c={c === ' ' ? '\u00a0' : c}>{c === ' ' ? '\u00a0' : c}</span>)}</span>
 
-export function useTyping(lines: string[], { speed = 45, hold = 1700, loop = true } = {}) {
-  const [out, setOut] = useState(''), calm = useReducedMotion()
-  const key = lines.join('|')
-  useEffect(() => {
-    if (calm) { setOut(lines[0]!); return }
-    let line = 0, n = 0, dir = 1, t = 0
-    const tick = () => {
-      const s = lines[line]!; n += dir; setOut(s.slice(0, n))
-      let wait = dir > 0 ? speed : speed / 2.5
-      if (dir > 0 && n >= s.length) { if (!loop && line === lines.length - 1) return; dir = -1; wait = hold }
-      else if (dir < 0 && n <= 0) { dir = 1; line = (line + 1) % lines.length; wait = 250 }
-      t = window.setTimeout(tick, wait)
-    }
-    setOut(''); t = window.setTimeout(tick, 200)
-    return () => clearTimeout(t)
-  }, [key, calm])
-  return out
-}
-
 export function CountUp({ to }: { to: number | null }) {
   const [v, setV] = useState(0), calm = useReducedMotion()
   const ref = useRef(null), seen = useInView(ref, { once: true })

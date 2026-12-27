@@ -8,7 +8,8 @@ export type Painter = (p: Vector3) => Paint
 const vertexShader = /* glsl */`
 attribute vec3 tint;
 attribute float furLen;
-attribute float face, belly;
+attribute float face, belly, ink;
+varying float vInk;
 uniform float uLayers, uLength, uTime, uBreath, uRidge;
 uniform vec2 uBrowL, uBrowR;
 #include <skinning_pars_vertex>
@@ -54,6 +55,7 @@ void main() {
   vRoot = position;
   vT = t;
   vTint = tint;
+  vInk = ink;
   vLen = furLen;
   gl_Position = projectionMatrix * viewMatrix * world;
 }`
@@ -61,7 +63,7 @@ void main() {
 const fragmentShader = /* glsl */`
 uniform float uDensity;
 varying vec3 vTint, vNormal, vObjNormal, vView, vRoot;
-varying float vT, vLen, vShade;
+varying float vT, vLen, vShade, vInk;
 
 float hash(vec3 p) {
   p = fract(p * 0.3183099 + vec3(0.11, 0.23, 0.37));
@@ -89,7 +91,10 @@ void main() {
   vec3 sky = vec3(0.50, 0.54, 0.52), ground = vec3(0.25, 0.31, 0.28);
   vec3 light = mix(ground, sky, N.y * 0.5 + 0.5) + vec3(0.66, 0.61, 0.52) * wrap;
   float ao = mix(0.68, 1.05, vT);
-  vec3 color = vTint * (0.9 + 0.2 * hash(cell + 3.0)) * light * ao * (1.0 - min(vShade, 0.36));
+  // black or white per hair, never a grey smear; the white next to it sits in a soft shadow
+  float black = step(0.5, vInk + (hash(cell + 41.0) - 0.5) * 0.2);
+  vec3 coat = mix(vTint * (1.0 - 0.22 * smoothstep(0.05, 0.5, vInk)), vec3(0.0082, 0.012, 0.0108), black);
+  vec3 color = coat * (0.9 + 0.2 * hash(cell + 3.0)) * light * ao * (1.0 - min(vShade, 0.36));
 
   float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.4);
   vec3 mint = vec3(0.27, 0.54, 0.35), pale = vec3(0.50, 0.68, 0.53);

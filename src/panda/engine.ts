@@ -1,6 +1,6 @@
 // Scene, lights, animation loop, moods and touch. React only talks to the returned API.
 import {
-  CatmullRomCurve3, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D,
+  CatmullRomCurve3, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, MeshPhongMaterial, type Object3D,
   PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { JOINT } from './body'
@@ -116,7 +116,7 @@ export function createPanda(host: HTMLElement, skin: ArrayBuffer, { still = fals
   resize()
 
   // ---- tears roll down the cheeks, drop to the floor and splash
-  const water = new MeshStandardMaterial({ color: '#59b8ff', emissive: '#0b4f96', roughness: .08, transparent: true, opacity: .9 })
+  const water = new MeshPhongMaterial({ color: '#59b8ff', emissive: '#0b4f96', shininess: 90, transparent: true, opacity: .9 })
   const dropShape = blob(d => v3(d.x * .075 * (1 - .55 * Math.max(0, d.y)), d.y * .085 + .07 * Math.max(0, d.y) ** 3, d.z * .06), 20, 16)
   const bead = new SphereGeometry(.028, 8, 6)
   const cheeks = [-1, 1].map(s => new CatmullRomCurve3([[.42, -.19], [.56, -.3], [.66, -.45], [.62, -.66]].map(([x, y]) => onFace(s * x!, y!, .15))))

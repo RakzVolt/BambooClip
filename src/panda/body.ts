@@ -51,6 +51,7 @@ export function unpackSkin(data: ArrayBuffer) {
   const position = take(Int16Array, count * 3), tint = take(Uint16Array, count * 3), len = take(Uint16Array, count)
   const index = take(Uint16Array, indices), normal = take(Int8Array, count * 3)
   const face = take(Uint8Array, count), belly = take(Uint8Array, count), weights = take(Uint8Array, count * 4), joints = take(Uint8Array, count * 4)
+  const ink = take(Uint8Array, count)
   const floats = (from: ArrayLike<number>, scale: number) => {
     const to = new Float32Array(from.length)
     for (let i = 0; i < to.length; i++) to[i] = from[i]! / scale
@@ -63,7 +64,7 @@ export function unpackSkin(data: ArrayBuffer) {
   }
   const geometry = new BufferGeometry()
   geometry.setIndex(new BufferAttribute(index, 1))
-  for (const [name, array, size] of [['position', floats(position, 8000), 3], ['normal', floats(normal, 127), 3], ['tint', floats(tint, 65535), 3], ['furLen', floats(len, 20000), 1], ['face', floats(face, 255), 1], ['belly', floats(belly, 255), 1], ['skinWeight', skinWeight, 4]] as const)
+  for (const [name, array, size] of [['position', floats(position, 8000), 3], ['normal', floats(normal, 127), 3], ['tint', floats(tint, 65535), 3], ['furLen', floats(len, 20000), 1], ['face', floats(face, 255), 1], ['belly', floats(belly, 255), 1], ['ink', floats(ink, 255), 1], ['skinWeight', skinWeight, 4]] as const)
     geometry.setAttribute(name, new BufferAttribute(array, size))
   geometry.setAttribute('skinIndex', new BufferAttribute(Uint16Array.from(joints), 4))
   return { geometry, ...skeleton() }

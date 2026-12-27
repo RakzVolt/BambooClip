@@ -8,7 +8,7 @@ import { MUZZLE, NOSE, EYES, dirOf, headPoint, smooth, v3 } from './shapes'
 const STEP = .062
 const MIN = [-2.4, .02, -1.25] as const, MAX = [2.4, 3.72, 1.6] as const
 
-const WHITE = new Color('#fffaf1'), SNOW = new Color('#ffffff'), SHADE = new Color('#dde9e1'), BLACK = new Color('#151d1b'), RIDGE = new Color('#e3ece6')
+const WHITE = new Color('#fffaf1'), SNOW = new Color('#ffffff'), SHADE = new Color('#dde9e1'), RIDGE = new Color('#e3ece6')
 
 // ---- distance fields
 const smin = (a: number, b: number, k: number) => {
@@ -58,8 +58,8 @@ function field(p: Vector3) {
   let d = smin(torsoField(p), segField(p, neck), .2)
   d = smin(d, headField(p), .16)
   const side = p.x < 0 ? 0 : 1
-  d = smin(d, chainField(p, chains[side]!), .14)
-  return smin(d, chainField(p, legs[side]!), .13)
+  d = smin(d, chainField(p, chains[side]!), .1)
+  return smin(d, chainField(p, legs[side]!), .1)
 }
 
 // ---- surface nets
@@ -125,6 +125,8 @@ function surface() {
 
 // ---- colour, fur length and weights
 const tint = new Color()
+/** How black the last painted spot is; the shader cuts it at one half, hair by hair. */
+let ink = 0
 const patchCentres = [-1, 1].map(s => {
   const c = dirOf(s * .43, -.05, .9), u = v3(0, 1, 0).cross(c).normalize()
   return { c, u, w: c.clone().cross(u), tilt: -s * .62 }
@@ -140,7 +142,8 @@ function paintHead(p: Vector3) {
     dark = Math.max(dark, 1 - smooth(.93, 1.08, Math.hypot(long / .43, across / (.292 * (1 - .34 * long))) + wobble))
   }
   const muzzle = 1 - smooth(.27, .43, d.angleTo(MUZZLE))
-  tint.copy(WHITE).lerp(SHADE, smooth(-.66, -1, d.y)).lerp(SNOW, muzzle).lerp(BLACK, dark)
+  tint.copy(WHITE).lerp(SHADE, smooth(-.66, -1, d.y)).lerp(SNOW, muzzle)
+  ink = dark
   // a faint crease under the brow, so the forehead reads as soft fur with a shape
   if (rel.z > .4) {
     const x = Math.abs(rel.x)
@@ -155,7 +158,8 @@ function paintHead(p: Vector3) {
 /** The black saddle runs over the shoulders and all the way round the back. */
 function paintTorso(p: Vector3) {
   const band = smooth(1.3, 1.42, p.y - .1 * p.x * p.x) * (1 - smooth(1.66, 1.78, p.y))
-  tint.copy(WHITE).lerp(SHADE, smooth(.8, .1, p.y)).lerp(SNOW, smooth(.4, .75, p.z) * .7).lerp(BLACK, band)
+  tint.copy(WHITE).lerp(SHADE, smooth(.8, .1, p.y)).lerp(SNOW, smooth(.4, .75, p.z) * .7)
+  ink = band
   return p.z > .6 && Math.abs(p.x) < .22 && p.y > .98 && p.y < 1.45 ? .35 : 1.05
 }
 
@@ -164,6 +168,7 @@ export function bakeSkin() {
   const { position, index } = surface()
   const count = position.length / 3
   const normal = new Float32Array(count * 3), color = new Float32Array(count * 3), len = new Float32Array(count)
+  const inks = new Float32Array(count)
   const face = new Float32Array(count), belly = new Float32Array(count)
   const joints = new Uint16Array(count * 4), weights = new Float32Array(count * 4)
   const p = v3(), g = v3(), probe = v3(), mixed = new Color()
@@ -221,8 +226,15 @@ export function bakeSkin() {
     let fur = 0
     const blend = (w: number) => { mixed.r += tint.r * w / total; mixed.g += tint.g * w / total; mixed.b += tint.b * w / total }
     fur += paintHead(p) * wHead; blend(wHead)
+    const headInk = ink
     fur += paintTorso(p) * (wTorso + wNeck); blend(wTorso + wNeck)
-    tint.copy(BLACK); fur += wArm + wLeg; blend(wArm + wLeg)
+    const torsoInk = ink
+    fur += wArm + wLeg; mixed.r /= Math.max(1e-6, 1 - (wArm + wLeg) / total); mixed.g /= Math.max(1e-6, 1 - (wArm + wLeg) / total); mixed.b /= Math.max(1e-6, 1 - (wArm + wLeg) / total)
+    // a limb is black exactly where it is nearer than the rest of the body, so its outline stays crisp
+    const limb = Math.max(0, Math.min(1, .5 + (Math.min(dHead, dNeck, dTorso) - Math.min(dArm, dLeg)) / .12))
+    const own = (headInk * wHead + torsoInk * (wTorso + wNeck)) / Math.max(1e-6, wHead + wNeck + wTorso)
+    inks[v] = Math.max(limb, own)
+    if (wHead + wNeck + wTorso < total * .02) mixed.copy(WHITE)
     color.set([mixed.r, mixed.g, mixed.b], v * 3)
     len[v] = fur / total
     face[v] = p.z - HEAD_AT.z > .35 ? wHead / total : 0
@@ -241,6 +253,7 @@ export function bakeSkin() {
     Uint8Array.from(belly, x => Math.round(x * 255)),
     Uint8Array.from(weights, x => Math.round(x * 255)),
     Uint8Array.from(joints),
+    Uint8Array.from(inks, x => Math.round(x * 255)),
   ]
   const out = new Uint8Array(parts.reduce((n, p) => n + p.byteLength, 0))
   let at = 0

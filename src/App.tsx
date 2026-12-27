@@ -7,10 +7,9 @@ import type { ApiFailure, Info } from './types'
 import Result from './Result'
 import Scenery from './Scenery'
 import ThemeSwitch from './ThemeSwitch'
-import { Dropdown, Icon, Letters, Magnet, Reveal, Roll, Rotator, burst, copyText, extractLink, useTyping, type IconName } from './ui'
+import { Dropdown, Icon, Letters, Magnet, Reveal, Roll, Rotator, burst, copyText, extractLink, type IconName } from './ui'
 
 const rise: Variants = { hidden: { opacity: 0, y: 30 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 130, damping: 17 } } }
-const hints = ['Paste a TikTok link', 'vt.tiktok.com/ZS8abc123', 'tiktok.com/@name/video/7301…']
 const steps: [IconName, string, string][] = [
   ['link', 'Copy the link', 'Open the video in TikTok, tap Share, then tap Copy link.'],
   ['paste', 'Paste it here', 'Tap the Paste button, then Download.'],
@@ -30,10 +29,8 @@ const faq: [string, string][] = [
 
 // The panda's speech bubble, typed out as its state changes.
 function Bubble({ text, tone }: { text: string; tone: string }) {
-  const out = useTyping([text], { speed: 28, loop: false })
   return <motion.div className={`bubble ${tone}`} key={text} initial={{ scale: .6, opacity: 0, y: 10 }} animate={{ scale: 1, opacity: 1, y: 0 }} transition={{ type: 'spring', bounce: .55 }}>
-    <span className="sr" aria-live="polite">{text}</span>
-    <span aria-hidden="true" className="ghost">{text}</span><span aria-hidden="true" className="typed">{out}</span>
+    <span aria-live="polite">{text}</span>
   </motion.div>
 }
 
@@ -51,7 +48,6 @@ export default function App() {
   const [toast, setToast] = useState<{ text: string; icon: IconName; id: number } | null>(null), [did, setDid] = useState(''), [focus, setFocus] = useState(false), [asked, setAsked] = useState(0), [shake, setShake] = useState(0)
   const pet = useRef<PandaApi | null>(null), input = useRef<HTMLInputElement>(null), timers = useRef<Record<string, number>>({})
   const { scrollYProgress, scrollY } = useScroll(), bar = useSpring(scrollYProgress), moonY = useTransform(scrollY, [0, 600], [0, 90])
-  const hint = useTyping(hints, { speed: 55 })
   const hasResult = !!data
 
   useEffect(() => {
@@ -139,7 +135,7 @@ export default function App() {
           <motion.form className="box spot" onSubmit={submit} noValidate initial={false}>
             <motion.div key={shake} className={`field${msg ? ' bad' : ''}`} animate={shake ? { x: [0, -12, 10, -7, 4, 0] } : {}} transition={{ duration: .45 }}>
               <Icon name="link" />
-              <input ref={input} type="url" value={url} placeholder={focus ? 'https://…' : hint + '▏'} aria-label="TikTok link" autoComplete="off" enterKeyHint="go"
+              <input ref={input} type="url" value={url} placeholder={focus ? 'https://…' : 'Paste a TikTok link'} aria-label="TikTok link" autoComplete="off" enterKeyHint="go"
                 onChange={e => { setUrl(e.target.value); setMsg('') }}
                 onPaste={e => { const t = e.clipboardData.getData('text'); const link = extractLink(t); if (link !== t) { e.preventDefault(); setUrl(link); setMsg(''); note('Link pulled from the shared text') } feel('happy') }}
                 onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} />

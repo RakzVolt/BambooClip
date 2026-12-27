@@ -1,7 +1,7 @@
 // Builds the panda: furry body, paws with pads, a face that can act, and its props.
 import {
   type Bone, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, type Material, type Object3D, PlaneGeometry, Shape,
+  MeshBasicMaterial, MeshPhongMaterial, type MeshPhongMaterialParameters, type Material, type Object3D, PlaneGeometry, Shape,
   SphereGeometry, Sprite, SpriteMaterial, TorusGeometry, TubeGeometry, Vector3,
 } from 'three'
 import { Fur, type Painter } from './fur'
@@ -13,9 +13,11 @@ import type { MouthShape } from './moods'
 const WHITE = new Color('#fffaf1'), SNOW = new Color('#ffffff'), BLACK = new Color('#151d1b')
 const BROWN = new Color('#232a27'), EAR = new Color('#6a4556'), EARDEEP = new Color('#d98a9f')
 
-const std = (color: string, roughness = .75, extra: Partial<ConstructorParameters<typeof MeshStandardMaterial>[0]> = {}) =>
-  new MeshStandardMaterial({ color, roughness, ...extra })
-const gloss = (color: string, roughness = .18) => new MeshStandardMaterial({ color, roughness: Math.max(.12, roughness * .8) })
+// Phong rather than physically based materials: they look the same at this size and the
+// GPU compiles them far sooner, which is most of the wait on Windows and older phones.
+const shine = (roughness: number) => ({ shininess: Math.min(120, 2 / Math.max(.12, roughness) ** 2), specular: new Color('#ffffff').multiplyScalar(.14 * (1 - roughness)) })
+const std = (color: string, roughness = .75, extra: MeshPhongMaterialParameters = {}) => new MeshPhongMaterial({ color, ...shine(roughness), ...extra })
+const gloss = (color: string, roughness = .18) => std(color, Math.max(.12, roughness * .8))
 
 function add<T extends Object3D>(parent: Object3D, child: T, x = 0, y = 0, z = 0) {
   child.position.set(x, y, z)
@@ -97,7 +99,7 @@ export function buildPanda(fur: Fur, packed: ArrayBuffer): Rig {
   }
 
   // ---- neck scarf, knot and medallion
-  const cloth = new MeshStandardMaterial({ map: tex.cloth(), roughness: .82, side: DoubleSide })
+  const cloth = new MeshPhongMaterial({ map: tex.cloth(), ...shine(.82), side: DoubleSide })
   cloth.map!.repeat.set(4, 1)
   const collar = add(onChest, new Mesh(new TorusGeometry(.77, .16, 20, 80), cloth), 0, 1.55, .1)
   collar.rotation.x = Math.PI / 2 + .14
@@ -120,17 +122,17 @@ export function buildPanda(fur: Fur, packed: ArrayBuffer): Rig {
       pos.setXYZ(i, x + lean * k, y + notch, Math.sin(k * 5 + x * 8) * .035 + k * .12)
     }
     strip.computeVertexNormals()
-    add(scarfTail, new Mesh(strip, new MeshStandardMaterial({ map: weave, color: depth > .05 ? '#dddddd' : '#ffffff', roughness: .82, side: DoubleSide })), 0, 0, depth)
+    add(scarfTail, new Mesh(strip, new MeshPhongMaterial({ map: weave, color: depth > .05 ? '#dddddd' : '#ffffff', ...shine(.82), side: DoubleSide })), 0, 0, depth)
     for (let i = 0; i < 6; i++) {
       const x = lean + (i / 5 - .5) * .3
       scarfTail.add(stroke([v3(x, -length + .01, depth + .12), v3(x + lean * .12, -length - .075, depth + .13)], .012, thread))
     }
   }
 
-  const gold = std('#ffc93d', .3, { metalness: .35, emissive: '#4a3000' })
+  const gold = std('#ffc93d', .3, { emissive: '#4a3000' })
   const bell = part('bell', onChest, 0, 1.4, 1.08)
   add(bell, new Mesh(new TorusGeometry(.055, .018, 10, 24), gold), 0, -.03, 0)
-  const medal = add(bell, new Mesh(new CylinderGeometry(.18, .18, .055, 48), [gold, new MeshStandardMaterial({ map: tex.coin(), roughness: .32, metalness: .45 }), gold]), 0, -.24, .03)
+  const medal = add(bell, new Mesh(new CylinderGeometry(.18, .18, .055, 48), [gold, new MeshPhongMaterial({ map: tex.coin(), ...shine(.32) }), gold]), 0, -.24, .03)
   medal.rotation.set(Math.PI / 2, Math.PI / 2, 0)
   add(bell, new Mesh(new TorusGeometry(.18, .022, 12, 48), gold), 0, -.24, .058)
 
@@ -284,7 +286,7 @@ export function buildPanda(fur: Fur, packed: ArrayBuffer): Rig {
   lens.quadraticCurveTo(0, .19, .27, .1)
   lens.quadraticCurveTo(.27, -.21, 0, -.2)
   lens.quadraticCurveTo(-.27, -.21, -.27, .1)
-  const smoke = std('#0a0912', .08, { metalness: .4 })
+  const smoke = std('#0a0912', .08)
   const rims = eyes.map((e, i) => {
     const g = add(shades, new Group())
     g.position.copy(e.root.position).add(v3((i ? 1 : -1) * .02, 0, .27))
@@ -319,7 +321,7 @@ export function buildPanda(fur: Fur, packed: ArrayBuffer): Rig {
 
   const leafGreen = [new Color('#3f9a3c'), new Color('#9fe05a')]
   const rib = std('#e2ffbc', .6)
-  const leafSkin = new MeshStandardMaterial({ vertexColors: true, roughness: .5, side: DoubleSide })
+  const leafSkin = new MeshPhongMaterial({ vertexColors: true, ...shine(.5), side: DoubleSide })
   const makeLeaf = (x: number, y: number, angle: number, length: number, turn = 0, parent: Object3D = bamboo) => {
     const holder = add(parent, new Group(), x, y, 0)
     holder.rotation.set(0, turn, angle)
@@ -365,7 +367,7 @@ export function buildPanda(fur: Fur, packed: ArrayBuffer): Rig {
 
   // visitors for his idle moments
   const butterfly = add(root, new Group())
-  const wing = new MeshStandardMaterial({ color: '#8eb69b', roughness: .5, side: DoubleSide, emissive: '#163832', emissiveIntensity: .5 })
+  const wing = new MeshPhongMaterial({ color: '#8eb69b', ...shine(.5), side: DoubleSide, emissive: '#163832', emissiveIntensity: .5 })
   const wings = [-1, 1].map(s => {
     const hinge = add(butterfly, new Group())
     add(hinge, new Mesh(ball(.13, .11, .008, 20, 14), wing), s * .12, .05, 0)
