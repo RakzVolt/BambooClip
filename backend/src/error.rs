@@ -63,6 +63,10 @@ impl IntoResponse for ApiError {
 }
 
 pub fn json_response(status: StatusCode, method: &Method, value: &serde_json::Value) -> Response {
+    json_bytes_response(status, method, value.to_string().into())
+}
+
+pub fn json_bytes_response(status: StatusCode, method: &Method, body: bytes::Bytes) -> Response {
     let builder = Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, "application/json; charset=utf-8")
@@ -77,6 +81,6 @@ pub fn json_response(status: StatusCode, method: &Method, value: &serde_json::Va
     }
 
     builder
-        .body(Body::from(value.to_string()))
+        .body(Body::from(body))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }

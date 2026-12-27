@@ -1,20 +1,21 @@
 // Builds the panda: furry body, paws with pads, a face that can act, and its props.
 import {
-  BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Mesh,
+  type Bone, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, type Material, type Object3D, PlaneGeometry, Shape,
   SphereGeometry, Sprite, SpriteMaterial, TorusGeometry, TubeGeometry, Vector3,
 } from 'three'
 import { Fur, type Painter } from './fur'
-import { EYES, MUZZLE, NOSE, ball, blob, dirOf, headNormal, headPoint, limb, onFace, smooth, v3 } from './shapes'
+import { EYES, NOSE, ball, blob, headNormal, headPoint, limb, mouthSurface, onFace, smooth, v3 } from './shapes'
+import { type BoneName, JOINT, unpackSkin } from './body'
 import * as tex from './textures'
 import type { MouthShape } from './moods'
 
-const WHITE = new Color('#fffaf1'), SNOW = new Color('#ffffff'), SHADE = new Color('#dde9e1'), BLACK = new Color('#151d1b')
+const WHITE = new Color('#fffaf1'), SNOW = new Color('#ffffff'), BLACK = new Color('#151d1b')
 const BROWN = new Color('#232a27'), EAR = new Color('#6a4556'), EARDEEP = new Color('#d98a9f')
 
 const std = (color: string, roughness = .75, extra: Partial<ConstructorParameters<typeof MeshStandardMaterial>[0]> = {}) =>
   new MeshStandardMaterial({ color, roughness, ...extra })
-const gloss = (color: string, roughness = .18) => new MeshStandardMaterial({ color, roughness })
+const gloss = (color: string, roughness = .18) => new MeshStandardMaterial({ color, roughness: Math.max(.12, roughness * .8) })
 
 function add<T extends Object3D>(parent: Object3D, child: T, x = 0, y = 0, z = 0) {
   child.position.set(x, y, z)
@@ -37,22 +38,22 @@ function stroke(points: Vector3[], radius: number, material: Material) {
   return g
 }
 
-export interface EyeRig { root: Group; ball: Group; lid: Mesh; arc: Group; closed: Group; squeeze: Group; glints: Group }
-export type Glyph = 'z' | 'note' | 'dot' | 'anger' | 'sweat' | 'swirl'
+export interface EyeRig { root: Group; ball: Group; upper: Group; lower: Group; glints: Group }
+export type Glyph = 'z' | 'note'
 
 export interface Rig {
-  root: Group; body: Group; head: Group; ears: [Group, Group]; waveArm: Group; elbow: Group; feet: Group[]; tail: Group; bell: Group; scarfTail: Group
-  nose: Group; eyes: [EyeRig, EyeRig]; blush: Mesh[]; brows: Group; droop: Group; hearts: Group; shades: Group; tongue: Group
+  root: Group; bones: Record<BoneName, Bone>; head: Bone; skull: Group; ears: [Group, Group]; tail: Group; bell: Group; scarfTail: Group
+  nose: Group; eyes: [EyeRig, EyeRig]; blush: Mesh[]; heart: Mesh; shades: Group; tongue: Group
   leaves: Group[]; glyphs: Record<Glyph, Sprite[]>; bamboo: Group
   butterfly: Group; wings: [Group, Group]; falling: Group
-  stick: Group; snack: Group; skull: Group; wavePaw: Group; shadesGrip: Vector3
+  stick: Group; snack: Group; paw: Group; shadesGrip: Vector3
   setMouth: (m: MouthShape) => void
   mouthFrom: (a: MouthShape, b: MouthShape, t: number) => MouthShape
 }
 
-export function buildPanda(fur: Fur): Rig {
+export function buildPanda(fur: Fur, packed: ArrayBuffer): Rig {
   const root = new Group()
-  const pad = gloss('#f7879f', .42), ink = std('#151d1b', .9)
+  const pad = gloss('#f7879f', .42)
   const glossBlack = gloss('#121016', .16), white = new MeshBasicMaterial({ color: '#ffffff' })
 
   const plain = (color: Color, len = 1): Painter => () => ({ color, len })
@@ -73,37 +74,37 @@ export function buildPanda(fur: Fur): Rig {
   }
   const pawFur = (a: number, b: number): Painter => p => ({ color: p.z > 0 && Math.hypot(p.x / a, p.y / b) < .9 ? BROWN : BLACK, len: p.z > 0 ? smooth(.62, 1.08, Math.hypot(p.x / a, p.y / b)) * .9 + .06 : 1 })
 
-  // ---- body, tail and hind legs
-  const body = add(root, new Group())
-  const feet: Group[] = []
-  const torso = blob(d => v3(d.x * 1.04 * (1 + .13 * Math.max(0, -d.y)), d.y * 1.0, d.z * (.86 + .07 * Math.max(0, d.z) * Math.max(0, -d.y))), 80, 60)
-  furry(body, torso, p => {
-    const band = smooth(.3, .42, p.y - .1 * p.x * p.x)
-    const color = WHITE.clone().lerp(SHADE, smooth(-.25, -.95, p.y)).lerp(SNOW, smooth(.5, .85, p.z) * .7).lerp(BLACK, band)
-    return { color, len: p.z > .7 && Math.abs(p.x) < .22 && p.y > -.02 && p.y < .42 ? .35 : 1.05 }
-  }, 0, 1.02, -.08)
+  // ---- one skin for head, neck, body, arms and legs
+  const skin = unpackSkin(packed)
+  const bones = skin.bones
+  const coat = fur.coat(skin.geometry)
+  coat.add(bones.hips)
+  root.add(coat)
+  coat.updateMatrixWorld(true)
+  coat.bind(skin.skeleton)
+  /** Something rigid that rides on a bone, given its place in the standing pose. */
+  const riding = (bone: Bone, at: Vector3) => add(bone, new Group(), -at.x, -at.y, -at.z)
 
-  const tail = add(root, new Group(), .72, .5, -.6)
-  furry(tail, ball(.34, .31, .32), plain(WHITE, 1.6), .08, 0, -.1)
+  const onHips = riding(bones.hips, JOINT.hips), onChest = riding(bones.chest, JOINT.chest)
+  const tail = add(onHips, new Group(), .3, .52, -.86)
+  furry(tail, ball(.34, .31, .32), plain(WHITE, 1.6), .04, 0, -.06)
 
-  for (const side of [-1, 1] as const) {
-    furry(body, limb([v3(side * .5, .66, -.05), v3(side * .84, .54, .42), v3(side * .98, .5, .8)], t => .45 - .06 * t), plain(BLACK))
-    const foot = part('foot', body, side * 1.02, .52, .92)
-    feet.push(foot)
+  for (const [side, bone] of [[-1, bones.footL], [1, bones.footR]] as const) {
+    const foot = part('foot', bone, side * .03, .02, .1)
     foot.rotation.set(-.08, side * .2, side * -.14)
-    furry(foot, ball(.45, .47, .3, 56, 44), pawFur(.45, .47))
+    furry(foot, ball(.45, .47, .3, 48, 36), pawFur(.45, .47))
     dressPaw(foot, .45, .47, .3, 5, 2.35, 1, 1.06)
   }
 
   // ---- neck scarf, knot and medallion
   const cloth = new MeshStandardMaterial({ map: tex.cloth(), roughness: .82, side: DoubleSide })
   cloth.map!.repeat.set(4, 1)
-  const collar = add(body, new Mesh(new TorusGeometry(.76, .165, 24, 96), cloth), 0, 1.55, .1)
+  const collar = add(onChest, new Mesh(new TorusGeometry(.77, .16, 20, 80), cloth), 0, 1.55, .1)
   collar.rotation.x = Math.PI / 2 + .14
   collar.scale.set(1.06, 1.04, 1)
-  const knot = add(body, new Mesh(ball(.2, .17, .15), std('#235347', .7)), .5, 1.42, .94)
+  const knot = add(onChest, new Mesh(ball(.2, .17, .15), std('#235347', .7)), .5, 1.42, .94)
   knot.rotation.z = -.4
-  const scarfTail = add(body, new Group(), .52, 1.36, 1.0)
+  const scarfTail = add(onChest, new Group(), .52, 1.36, 1.0)
   const weave = cloth.map!.clone()
   weave.repeat.set(1, 1)
   weave.center.set(.5, .5)
@@ -126,45 +127,23 @@ export function buildPanda(fur: Fur): Rig {
     }
   }
 
-  const gold = std('#ffc93d', .26, { metalness: .85 })
-  const bell = part('bell', body, 0, 1.4, 1.08)
+  const gold = std('#ffc93d', .3, { metalness: .35, emissive: '#4a3000' })
+  const bell = part('bell', onChest, 0, 1.4, 1.08)
   add(bell, new Mesh(new TorusGeometry(.055, .018, 10, 24), gold), 0, -.03, 0)
   const medal = add(bell, new Mesh(new CylinderGeometry(.18, .18, .055, 48), [gold, new MeshStandardMaterial({ map: tex.coin(), roughness: .32, metalness: .45 }), gold]), 0, -.24, .03)
   medal.rotation.set(Math.PI / 2, Math.PI / 2, 0)
   add(bell, new Mesh(new TorusGeometry(.18, .022, 12, 48), gold), 0, -.24, .058)
 
-  // ---- head
-  const head = add(root, new Group(), 0, 1.76, .1)
+  // ---- face and ears ride on the head bone; the head's surface is part of the skin
+  const head = bones.head
   const skull = add(head, new Group(), 0, .72, 0)
-  const patch = (p: Vector3, side: -1 | 1) => {
-    const c = dirOf(side * .43, -.05, .9)
-    if (p.dot(c) < .5) return 0
-    const u = v3(0, 1, 0).cross(c).normalize(), w = c.clone().cross(u)
-    const dx = p.dot(u), dy = p.dot(w), tilt = -side * .62
-    const long = dx * Math.sin(tilt) + dy * Math.cos(tilt), across = dx * Math.cos(tilt) - dy * Math.sin(tilt)
-    const wobble = Math.sin(long * 46) * .012 + Math.sin(across * 61) * .01
-    return 1 - smooth(.93, 1.08, Math.hypot(long / .43, across / (.292 * (1 - .34 * long))) + wobble)
-  }
-  furry(skull, blob(headPoint, 168, 128), p => {
-    const d = p.clone().normalize()
-    const dark = Math.max(patch(d, -1), patch(d, 1))
-    const muzzle = 1 - smooth(.27, .43, d.angleTo(MUZZLE))
-    const color = WHITE.clone().lerp(SHADE, smooth(-.66, -1, d.y)).lerp(SNOW, muzzle).lerp(BLACK, dark)
-    const eye = Math.min(d.angleTo(EYES[0]!), d.angleTo(EYES[1]!))
-    let len = 1 + .75 * smooth(.45, .85, Math.abs(d.x)) * smooth(.1, -.45, d.y)
-    len *= 1 - .52 * dark
-    len *= 1 - .84 * muzzle
-    len *= smooth(.19, .33, eye) * smooth(.1, .2, d.angleTo(NOSE))
-    return { color, len }
-  })
 
   // forehead tuft
   for (const [x, lean, h] of [[-.07, -.22, .25], [.02, .05, .38], [.11, .28, .27]] as const) {
-    furry(skull, limb([v3(x, .97, .28), v3(x + lean * .4, .97 + h * .75, .38), v3(x + lean, .97 + h, .3)], t => .085 * (1 - t) + .006, 14, 12), plain(SNOW, .5))
+    furry(skull, limb([v3(x, .97, .28), v3(x + lean * .4, .97 + h * .75, .38), v3(x + lean, .97 + h, .3)], t => .085 * (1 - t) + .006, 10, 8), plain(SNOW, .5))
   }
 
-  // ears with deep, hairy insides
-  const hair = std('#cbd9d0', .9)
+  // ears with deep insides
   const ears = ([-1, 1] as const).map(side => {
     const ear = part(side < 0 ? 'earL' : 'earR', skull, side * .8, .66, -.06)
     const inner = add(ear, new Group(), side * .12, .14, 0)
@@ -173,55 +152,48 @@ export function buildPanda(fur: Fur): Rig {
       const p = v3(d.x * .44, d.y * .43, d.z * .25)
       if (d.z > 0) p.z -= .22 * Math.exp(-((p.x / .22) ** 2) - (((p.y + .03) / .22) ** 2))
       return p
-    }, 72, 56)
+    }, 44, 34)
     furry(inner, shell, p => {
       const r = Math.hypot(p.x, p.y + .03)
       if (p.z < -.02 || r > .31) return { color: BLACK, len: 1.2 }
       return { color: EARDEEP.clone().lerp(EAR, smooth(.04, .2, r)).lerp(BLACK, smooth(.22, .31, r)), len: .22 + smooth(.16, .31, r) }
     })
-    for (let i = 0; i < 17; i++) {
-      const k = i / 16 - .5, x = k * .38, y = -.2 + k * k * .2
-      const tip = v3(x * 1.5 + Math.sin(i * 4.7) * .03, y + .17 + Math.cos(i * 3.3) * .05, .17)
-      inner.add(new Mesh(limb([v3(x, y, .09), v3(x * 1.2, y + .08, .17), tip], t => .009 * (1 - t) + .0015, 6, 8), hair))
-    }
     return ear
   }) as [Group, Group]
 
-  // eyes: glossy balls with painted irises, lids for blinking and drawn lines for expressions
+  // eyes: a dark glossy ball, a warm iris, and two real lids in the colour of the eye patch
   const irisMap = tex.iris()
-  const eyes = EYES.map((d, index) => {
-    const side = index ? 1 : -1, r = .19
+  const lidSkin = std('#141b19', .92, { side: DoubleSide }), lash = std('#5d4742', .8)
+  const eyes = EYES.map(d => {
+    const r = .17
     const n = headNormal(d)
     const eye = add(skull, new Group())
-    eye.position.copy(headPoint(d).addScaledVector(n, -.088))
+    eye.position.copy(headPoint(d).addScaledVector(n, -.072))
     eye.quaternion.setFromUnitVectors(v3(0, 0, 1), n.clone().lerp(v3(0, 0, 1), .35).normalize())
     const eyeball = add(eye, new Group())
-    eyeball.add(new Mesh(new SphereGeometry(r, 48, 32), gloss('#e9e6f6', .12)))
-    const angle = .93, rim = r * 1.006
-    const cap = new SphereGeometry(rim, 48, 24, 0, Math.PI * 2, 0, angle).rotateX(Math.PI / 2)
+    eyeball.add(new Mesh(new SphereGeometry(r, 32, 24), gloss('#6b5450', .2)))
+    const angle = 1.08, rim = r * 1.006
+    const cap = new SphereGeometry(rim, 40, 20, 0, Math.PI * 2, 0, angle).rotateX(Math.PI / 2)
     const pos = cap.getAttribute('position'), uv = cap.getAttribute('uv')
     for (let i = 0; i < pos.count; i++) uv.setXY(i, .5 + pos.getX(i) / (2 * rim * Math.sin(angle)), .5 + pos.getY(i) / (2 * rim * Math.sin(angle)))
-    eyeball.add(new Mesh(cap, new MeshStandardMaterial({ map: irisMap, roughness: .2, emissive: '#ffffff', emissiveMap: irisMap, emissiveIntensity: .22 })))
+    eyeball.add(new Mesh(cap, std('#ffffff', .15, { map: irisMap, emissive: '#ffffff', emissiveMap: irisMap, emissiveIntensity: .2 })))
 
     const glints = add(eye, new Group())
-    for (const [x, y, size] of [[.062, .072, .04], [-.062, -.05, .019], [.082, -.035, .01]] as const)
-      add(glints, new Mesh(new SphereGeometry(size, 16, 12), white), x, y, Math.sqrt(r * r - x * x - y * y) + .008)
+    for (const [x, y, size] of [[.052, .06, .03], [-.05, -.042, .013]] as const)
+      add(glints, new Mesh(new SphereGeometry(size, 12, 10), white), x, y, Math.sqrt(r * r - x * x - y * y) + .006)
 
-    const lid = add(eye, new Mesh(new SphereGeometry(r * 1.08, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), ink))
-    lid.rotation.x = -.92
-
-    const onLid = (x: number, y: number) => { const R = r * 1.14; return v3(x * r, y * r, Math.sqrt(Math.max(.002, R * R - (x * r) ** 2 - (y * r) ** 2))) }
-    const curve = (fn: (u: number) => number) => Array.from({ length: 9 }, (_, i) => onLid((i / 4 - 1) * .7, fn(i / 4 - 1)))
-    const arc = add(eye, stroke(curve(u => .27 - .5 * u * u), .032, white))
-    const closed = add(eye, new Group())
-    closed.add(stroke(curve(u => -.22 + .3 * u * u), .024, white))
-    for (const [x, len] of [[.7, .3], [.45, .24]] as const)
-      closed.add(stroke([onLid(side * x, -.22 + .3 * (x / .7) ** 2), onLid(side * (x + .14), -.22 + .3 * (x / .7) ** 2 - len)], .014, white))
-    const squeeze = add(eye, stroke([onLid(side * .55, .45), onLid(side * .12, .22), onLid(-side * .42, 0), onLid(side * .12, -.22), onLid(side * .55, -.45)], .031, white))
-    return { root: eye, ball: eyeball, lid, arc, closed, squeeze, glints } satisfies EyeRig
+    const lid = (top: boolean) => {
+      const hinge = add(eye, new Group())
+      const R = r * 1.085
+      hinge.add(new Mesh(new SphereGeometry(R, 36, 14, 0, Math.PI * 2, top ? 0 : Math.PI / 2, Math.PI / 2), lidSkin))
+      // the lid's margin, which is all that shows as a crease once the eye is shut
+      add(hinge, new Mesh(new TorusGeometry(R, top ? .011 : .006, 6, 28, Math.PI), lash)).rotation.x = Math.PI / 2
+      return hinge
+    }
+    return { root: eye, ball: eyeball, upper: lid(true), lower: lid(false), glints } satisfies EyeRig
   }) as unknown as [EyeRig, EyeRig]
 
-  // nose, philtrum and whiskers
+  // nose and philtrum
   const nose = part('nose', skull)
   nose.position.copy(headPoint(NOSE).addScaledVector(headNormal(NOSE), .035))
   nose.add(new Mesh(blob(d => v3(d.x * .175 * (1 + .34 * d.y), d.y * .112 - .012 * d.x * d.x, d.z * .1), 48, 32), glossBlack))
@@ -232,26 +204,17 @@ export function buildPanda(fur: Fur): Rig {
   const lip = std('#231a24', .55)
   const nosePoint = nose.position
   skull.add(stroke([v3(0, nosePoint.y - .09, nosePoint.z + .025), onFace(0, -.36, .045), onFace(0, -.43, .045)], .018, lip))
-  const whisker = std('#a9bfb1', .6), freckle = std('#7f988a', .8)
-  for (const s of [-1, 1]) {
-    for (const [y, dy] of [[-.34, .06], [-.43, -.04]] as const)
-      skull.add(tube([onFace(s * .34, y, .045), onFace(s * .66, y + dy * .4, .17), onFace(s * .98, y + dy, .22)], .0055, whisker))
-    for (const [x, y] of [[.26, -.34], [.32, -.4], [.24, -.43]] as const) {
-      const p = onFace(s * x, y, .035)
-      add(skull, new Mesh(new SphereGeometry(.013, 8, 6), freckle), p.x, p.y, p.z)
-    }
-  }
-
   // mouth: rebuilt whenever its shape changes
   const mouthDark = std('#861f3a', .65, { side: DoubleSide }), tongueMat = gloss('#ff7590', .45)
   tongueMat.side = DoubleSide
   const mouth = add(skull, new Group())
+  const surface = mouthSurface()
   const sheet = (x: (u: number) => number, top: (u: number) => number, bottom: (u: number) => number, lift: number) => {
-    const cols = 22, rows = 6, verts = new Float32Array((cols + 1) * (rows + 1) * 3), index: number[] = []
+    const cols = 18, rows = 5, verts = new Float32Array((cols + 1) * (rows + 1) * 3), index: number[] = []
     for (let i = 0; i <= cols; i++) {
       const u = i / cols * 2 - 1
       for (let j = 0; j <= rows; j++) {
-        const p = onFace(x(u), top(u) + (bottom(u) - top(u)) * j / rows, lift)
+        const p = surface(x(u), top(u) + (bottom(u) - top(u)) * j / rows, lift)
         verts.set([p.x, p.y, p.z], (i * (rows + 1) + j) * 3)
         if (i < cols && j < rows) {
           const a = i * (rows + 1) + j, b = a + rows + 1
@@ -270,11 +233,11 @@ export function buildPanda(fur: Fur): Rig {
     mouth.clear()
     const us = Array.from({ length: 19 }, (_, i) => i / 9 - 1)
     const gap = m.top(0) - m.bottom(0)
-    const upper = us.map(u => onFace(m.x(u), m.top(u), .05))
+    const upper = us.map(u => surface(m.x(u), m.top(u), .05))
     mouth.add(stroke(upper, .019, lip))
     if (gap < .012) return
     mouth.add(new Mesh(sheet(m.x, m.top, m.bottom, .036), mouthDark))
-    mouth.add(stroke(us.map(u => onFace(m.x(u), m.bottom(u), .05)), .019, lip))
+    mouth.add(stroke(us.map(u => surface(m.x(u), m.bottom(u), .05)), .019, lip))
     const tongueTop = (u: number) => m.bottom(u * .7) + gap * .46 * Math.sqrt(Math.max(0, 1 - u * u)) - gap * .02 * Math.exp(-u * u * 30)
     mouth.add(new Mesh(sheet(u => m.x(u * .7), tongueTop, u => m.bottom(u * .7) + .006, .046), tongueMat))
   }
@@ -292,7 +255,7 @@ export function buildPanda(fur: Fur): Rig {
   }
 
   const tongue = add(skull, new Group())
-  const tip = onFace(.085, -.52, .055)
+  const tip = surface(.085, -.52, .055)
   add(tongue, new Mesh(ball(.074, .095, .035), tongueMat), tip.x, tip.y, tip.z).rotation.z = .2
 
   // blush sits just above the fur
@@ -307,31 +270,13 @@ export function buildPanda(fur: Fur): Rig {
     return add(skull, new Mesh(g, blushMat), centre.x, centre.y, centre.z)
   })
 
-  // expression extras
-  const brows = add(skull, new Group()), droop = add(skull, new Group())
-  const browFur = std('#25332e', .85)
-  const brow = (parent: Group, points: [number, number][]) => {
-    const curve = points.map(([x, y]) => onFace(x, y, .14))
-    parent.add(new Mesh(limb(curve, t => .012 + .022 * Math.sin(Math.PI * (.12 + t * .76)) ** 1.5, 20, 10), browFur))
-    for (const [end, r] of [[curve[0]!, .02], [curve.at(-1)!, .02]] as const) add(parent, new Mesh(new SphereGeometry(r, 10, 8), browFur), end.x, end.y, end.z)
-  }
-  for (const s of [-1, 1]) {
-    brow(brows, [[s * .62, .5], [s * .44, .45], [s * .23, .33]])
-    brow(droop, [[s * .64, .34], [s * .46, .45], [s * .24, .49]])
-  }
-
+  // extras for some moods
   const heartShape = new Shape()
   heartShape.moveTo(0, -.17)
   heartShape.bezierCurveTo(-.3, .02, -.2, .26, 0, .11)
   heartShape.bezierCurveTo(.2, .26, .3, .02, 0, -.17)
-  const love = new MeshStandardMaterial({ color: '#ff3b6b', emissive: '#7a0024', roughness: .2 })
-  const hearts = add(skull, new Group())
-  eyes.forEach(e => {
-    const h = new Mesh(new ExtrudeGeometry(heartShape, { depth: .04, bevelThickness: .045, bevelSize: .03, bevelSegments: 4, curveSegments: 24 }).center(), love)
-    h.position.copy(e.root.position).add(v3(0, 0, .24))
-    h.scale.setScalar(1.12)
-    hearts.add(h)
-  })
+  const love = std('#ff4d79', .3, { emissive: '#7a0024' })
+  const heart = new Mesh(new ExtrudeGeometry(heartShape, { depth: .04, bevelThickness: .045, bevelSize: .03, bevelSegments: 3, curveSegments: 16 }).center(), love)
 
   const shades = add(skull, new Group())
   const lens = new Shape()
@@ -339,7 +284,7 @@ export function buildPanda(fur: Fur): Rig {
   lens.quadraticCurveTo(0, .19, .27, .1)
   lens.quadraticCurveTo(.27, -.21, 0, -.2)
   lens.quadraticCurveTo(-.27, -.21, -.27, .1)
-  const smoke = new MeshStandardMaterial({ color: '#0a0912', roughness: .04, metalness: .4 })
+  const smoke = std('#0a0912', .08, { metalness: .4 })
   const rims = eyes.map((e, i) => {
     const g = add(shades, new Group())
     g.position.copy(e.root.position).add(v3((i ? 1 : -1) * .02, 0, .27))
@@ -351,23 +296,18 @@ export function buildPanda(fur: Fur): Rig {
   })
   shades.add(stroke([rims[0]!.clone().add(v3(.25, .07, .02)), v3(0, rims[0]!.y + .13, rims[0]!.z + .08), rims[1]!.clone().add(v3(-.25, .07, .02))], .022, gold))
 
-  // ---- the arm that waves
-  const waveArm = add(root, new Group(), -.76, 1.52, .22)
-  // dua ruas dengan siku supaya lengan bisa menekuk
-  furry(waveArm, limb([v3(0, 0, 0), v3(-.05, -.18, .26), v3(-.04, -.32, .47)], t => .33 - .02 * t), plain(BLACK))
-  const elbow = add(waveArm, new Group(), -.04, -.32, .47)
-  furry(elbow, limb([v3(0, 0, 0), v3(.11, -.13, .15), v3(.26, -.23, .27)], t => .31 - .04 * t), plain(BLACK))
-  const wavePaw = part('paw', elbow, .31, -.28, .37)
-  wavePaw.rotation.set(-.12, -.1, .45)
-  furry(wavePaw, ball(.33, .33, .25, 52, 40), pawFur(.33, .33))
-  dressPaw(wavePaw, .33, .33, .25, 4, 2.0, -1, .94)
+  // ---- the free paw, on the end of the skinned arm
+  const paw = part('paw', bones.handL)
+  paw.rotation.set(-.12, -.1, .45)
+  furry(paw, ball(.33, .33, .25, 40, 30), pawFur(.33, .33))
+  dressPaw(paw, .33, .33, .25, 4, 2.0, -1, .94)
 
   // ---- bamboo, and the paw that grips it
   const stick = add(root, new Group(), .74, 1.54, .16)
   const held = add(stick, new Group(), -.74, -1.54, -.16)
   const bamboo = part('bamboo', held, 1.68, 0, .62)
   bamboo.rotation.z = -.035
-  const bark = new MeshStandardMaterial({ map: tex.stalk(), roughness: .38 })
+  const bark = std('#ffffff', .4, { map: tex.stalk() })
   const node = std('#a9dc62', .5)
   const joints = [0, .78, 1.62, 2.44, 3.2, 3.76]
   joints.slice(1).forEach((top, i) => {
@@ -379,6 +319,7 @@ export function buildPanda(fur: Fur): Rig {
 
   const leafGreen = [new Color('#3f9a3c'), new Color('#9fe05a')]
   const rib = std('#e2ffbc', .6)
+  const leafSkin = new MeshStandardMaterial({ vertexColors: true, roughness: .5, side: DoubleSide })
   const makeLeaf = (x: number, y: number, angle: number, length: number, turn = 0, parent: Object3D = bamboo) => {
     const holder = add(parent, new Group(), x, y, 0)
     holder.rotation.set(0, turn, angle)
@@ -395,7 +336,7 @@ export function buildPanda(fur: Fur): Rig {
     }
     g.setAttribute('color', new BufferAttribute(colors, 3))
     g.computeVertexNormals()
-    holder.add(new Mesh(g, new MeshStandardMaterial({ vertexColors: true, roughness: .45, side: DoubleSide })))
+    holder.add(new Mesh(g, leafSkin))
     holder.add(tube([0, .25, .5, .75, .97].map(k => spine(k).add(v3(0, 0, .012))), .008, rib))
     return holder
   }
@@ -407,7 +348,6 @@ export function buildPanda(fur: Fur): Rig {
   ]
 
   const grip = add(held, new Group())
-  furry(grip, limb([v3(.74, 1.54, .16), v3(1.2, 1.18, .46), v3(1.52, 1.24, .56)], t => .33 - .08 * t), plain(BLACK))
   const holding = part('paw', grip)
   furry(holding, ball(.25, .32, .24), plain(BLACK, .9), 1.5, 1.3, .6)
   for (const y of [1.51, 1.31, 1.11]) {
@@ -432,7 +372,7 @@ export function buildPanda(fur: Fur): Rig {
     add(hinge, new Mesh(ball(.085, .07, .008, 16, 12), std('#235347', .5)), s * .08, -.08, 0)
     return hinge
   }) as [Group, Group]
-  add(butterfly, new Mesh(ball(.022, .11, .022, 12, 10), browFur))
+  add(butterfly, new Mesh(ball(.022, .11, .022, 12, 10), std('#25332e', .85)))
   butterfly.scale.setScalar(1.35)
   butterfly.visible = false
 
@@ -451,18 +391,8 @@ export function buildPanda(fur: Fur): Rig {
   const glyphs: Rig['glyphs'] = {
     z: [sprite('z', 1.02, 3.28, .8, .42), sprite('z', 1.34, 3.66, .6, .33), sprite('z', 1.6, 3.96, .4, .25)],
     note: [sprite('note', -1.62, 2.9, .6, .5), sprite('note', 1.3, 3.66, .6, .42)],
-    dot: [sprite('dot', -1.12, 3.36, .7, .14), sprite('dot', -1.34, 3.62, .7, .2), sprite('dot', -1.64, 3.92, .7, .28)],
-    anger: [sprite('anger', -.98, 3.26, 1.0, .52)],
-    sweat: [sprite('sweat', .98, 2.82, 1.25, .34)],
-    swirl: eyes.map((e, i) => {
-      const s = sprite('swirl', 0, 0, 0, .34)
-      s.userData.home = e.root.position.clone().add(v3(0, 1.76 + .72, .1 + .26))
-      s.position.copy(s.userData.home as Vector3)
-      s.userData.spin = i ? -1 : 1
-      return s
-    }),
   }
 
   const shadesGrip = rims[0]!.clone().add(v3(-.27, -.02, 0))
-  return { root, butterfly, wings, falling, stick, snack, skull, wavePaw, shadesGrip, body, head, ears, waveArm, elbow, feet, tail, bell, scarfTail, nose, eyes, blush, brows, droop, hearts, shades, tongue, leaves, glyphs, bamboo, setMouth, mouthFrom }
+  return { root, bones, butterfly, wings, falling, stick, snack, skull, paw, shadesGrip, head, ears, tail, bell, scarfTail, nose, eyes, blush, heart, shades, tongue, leaves, glyphs, bamboo, setMouth, mouthFrom }
 }

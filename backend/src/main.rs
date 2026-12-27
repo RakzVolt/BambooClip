@@ -2,7 +2,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use tokio::net::TcpListener;
-use wittens_server::{build_router, AppConfig};
+use tikdl_server::{build_router, AppConfig};
 
 fn env_bool(key: &str, default: bool) -> bool {
     match std::env::var(key) {

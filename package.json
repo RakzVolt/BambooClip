@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "typecheck": "tsc"
+    "dev": "node scripts/bake.mjs && vite",
+    "build": "node scripts/bake.mjs && tsc && vite build",
+    "typecheck": "node scripts/bake.mjs && tsc"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
@@ -21,6 +21,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^5",
+    "esbuild": "^0.28.2",
     "typescript": "^7.1.2",
     "vite": "^7"
   }

@@ -1,9 +1,9 @@
-use std::collections::{BTreeMap, HashSet};
-use std::sync::Arc;
+use std::collections::BTreeMap;
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use axum::http::StatusCode;
-use once_cell::sync::Lazy;
+use bytes::Bytes;
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use regex::Regex;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue, COOKIE, LOCATION, SET_COOKIE, USER_AGENT};
@@ -25,42 +25,42 @@ const MAX_URL_LENGTH: usize = 2048;
 const MAX_REDIRECT_HOPS: usize = 8;
 const TIKWM_RATE_LIMIT_DELAY_MS: u64 = 1_150;
 
-static UNIVERSAL_RE: Lazy<Regex> = Lazy::new(|| {
+static UNIVERSAL_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?s)<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>"#)
         .expect("valid universal regex")
 });
 
-static SIGI_RE: Lazy<Regex> = Lazy::new(|| {
+static SIGI_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?s)<script id="SIGI_STATE"[^>]*>(.*?)</script>"#).expect("valid sigi regex")
 });
 
-static SCHEME_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)^[a-z][a-z0-9+.-]*://").expect("valid scheme regex"));
+static SCHEME_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^[a-z][a-z0-9+.-]*://").expect("valid scheme regex"));
 
-static BARE_TIKTOK_RE: Lazy<Regex> = Lazy::new(|| {
+static BARE_TIKTOK_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^(?:[a-z0-9-]+\.)*tiktok\.com(?:/|$)").expect("valid bare tiktok regex")
 });
 
-static POST_PATH_RE: Lazy<Regex> = Lazy::new(|| {
+static POST_PATH_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)/(?:video|photo|v)/\d+|/t/[A-Za-z0-9]+").expect("valid post path regex")
 });
 
-static SLUG_CLEAN_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"[^\w.-]+").expect("valid slug regex"));
+static SLUG_CLEAN_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"[^\w.-]+").expect("valid slug regex"));
 
-static LIVE_KEY_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)video|live|motion|animat").expect("valid live key regex"));
+static LIVE_KEY_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)video|live|motion|animat").expect("valid live key regex"));
 
-static HEVC_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)265|hevc|bytevc").expect("valid hevc regex"));
+static HEVC_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)265|hevc|bytevc").expect("valid hevc regex"));
 
-static JPEG_URL_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)\.jpe?g(\?|$)").expect("valid jpeg regex"));
+static JPEG_URL_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\.jpe?g(\?|$)").expect("valid jpeg regex"));
 
-static PNG_URL_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)\.png(\?|$)").expect("valid png regex"));
+static PNG_URL_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\.png(\?|$)").expect("valid png regex"));
 
-static TIKWM_RATE_LIMIT_RE: Lazy<Regex> = Lazy::new(|| {
+static TIKWM_RATE_LIMIT_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)limit|frequent|too many|second|rate").expect("valid rate limit regex")
 });
 
@@ -333,19 +333,17 @@ pub fn find_live(node: &Value, depth: usize) -> Option<String> {
         return None;
     }
     let map = node.as_object()?;
-    let skip: HashSet<&str> = [
+    const SKIP: [&str; 6] = [
         "imageURL",
         "displayImage",
         "ownerWatermarkImage",
         "thumbnail",
         "imageWidth",
         "imageHeight",
-    ]
-    .into_iter()
-    .collect();
+    ];
 
     for (key, value) in map {
-        if skip.contains(key.as_str()) {
+        if SKIP.contains(&key.as_str()) {
             continue;
         }
         if LIVE_KEY_RE.is_match(key) {
@@ -477,17 +475,6 @@ pub fn video_qualities(video: &Value) -> Vec<VideoQualityRaw> {
         side_b
             .cmp(&side_a)
             .then_with(|| area_b.cmp(&area_a))
-            .then_with(|| {
-                if a.bitrate > 0 && b.bitrate > 0 {
-                    if b.bitrate.saturating_mul(4) >= a.bitrate.saturating_mul(5) {
-                        return std::cmp::Ordering::Greater;
-                    }
-                    if a.bitrate.saturating_mul(4) >= b.bitrate.saturating_mul(5) {
-                        return std::cmp::Ordering::Less;
-                    }
-                }
-                std::cmp::Ordering::Equal
-            })
             .then_with(|| is_hevc(&a.codec).cmp(&is_hevc(&b.codec)))
             .then_with(|| b.bitrate.cmp(&a.bitrate))
             .then_with(|| b.size.cmp(&a.size))
@@ -1156,7 +1143,7 @@ pub async fn get_info(
     timeout: Duration,
     cache: Option<&InfoCache>,
     bypass_cache: bool,
-) -> Result<Value, ApiError> {
+) -> Result<Bytes, ApiError> {
     let raw = input.trim();
     if raw.is_empty() || raw.len() > MAX_URL_LENGTH {
         return Err(ApiError::new(
@@ -1248,18 +1235,21 @@ pub async fn get_info(
     let mut primary_done = false;
     let mut fallback_done = false;
 
-    let store_cache = |value: &Value, resolved_url: Option<&Url>| {
+    // Serialise once; the response and both cache keys share the same buffer.
+    let store_cache = |value: &Value, resolved_url: Option<&Url>| -> Bytes {
+        let body = Bytes::from(value.to_string());
         if let Some(c) = cache {
-            c.insert(cache_key.clone(), value.clone());
+            c.insert(cache_key.clone(), body.clone());
             if let Some(u) = resolved_url {
                 if POST_PATH_RE.is_match(u.path()) {
                     let canonical = format!("{}{}", u.origin().ascii_serialization(), u.path());
                     if canonical != cache_key {
-                        c.insert(canonical, value.clone());
+                        c.insert(canonical, body.clone());
                     }
                 }
             }
         }
+        body
     };
 
     loop {
@@ -1280,8 +1270,7 @@ pub async fn get_info(
                                 }
                             }
                         }
-                        store_cache(&value, resolved_url.as_ref());
-                        return Ok(value);
+                        return Ok(store_cache(&value, resolved_url.as_ref()));
                     }
                     Err(err) => {
                         if err.status == StatusCode::BAD_REQUEST {
@@ -1307,14 +1296,12 @@ pub async fn get_info(
                             {
                                 if max_video_short_side(&primary_val) > max_video_short_side(&value) {
                                     value = merge_hd_qualities(primary_val, value);
-                                    store_cache(&value, resolved_url.as_ref());
-                                    return Ok(value);
+                                    return Ok(store_cache(&value, resolved_url.as_ref()));
                                 }
                             }
                         }
                     }
-                    store_cache(&value, None);
-                    return Ok(value);
+                    return Ok(store_cache(&value, None));
                 }
                 if primary_done {
                     break;

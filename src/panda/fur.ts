@@ -1,6 +1,6 @@
 // Shell fur: each furry part is drawn many times, a little further out each time,
 // and the fragment shader keeps only the pixels that belong to a strand.
-import { BufferAttribute, BufferGeometry, Color, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Color, InstancedBufferGeometry, Mesh, ShaderMaterial, SkinnedMesh, Vector2, Vector3 } from 'three'
 
 export interface Paint { color: Color; len: number }
 export type Painter = (p: Vector3) => Paint
@@ -8,17 +8,44 @@ export type Painter = (p: Vector3) => Paint
 const vertexShader = /* glsl */`
 attribute vec3 tint;
 attribute float furLen;
-uniform float uLayers, uLength, uTime;
+attribute float face, belly;
+uniform float uLayers, uLength, uTime, uBreath, uRidge;
+uniform vec2 uBrowL, uBrowR;
+#include <skinning_pars_vertex>
+varying float vShade;
 varying vec3 vTint, vNormal, vObjNormal, vView, vRoot;
 varying float vT, vLen;
 
 void main() {
   float t = float(gl_InstanceID) / (uLayers - 1.0);
-  vec3 n = normalize(normal);
+  vec3 objectNormal = normalize(normal);
+  vec3 transformed = position + objectNormal * uBreath * belly;
+
+  // the brow is part of the skin: a soft ridge of fur that rises, drops and tilts
+  vShade = 0.0;
+  if (face > 0.0) {
+    vec2 at = position.xy - vec2(0.0, 2.48);
+    float side = at.x < 0.0 ? -1.0 : 1.0;
+    vec2 lift = side < 0.0 ? uBrowL : uBrowR;
+    vec2 a = vec2(0.24 * side, 0.45), b = vec2(0.64 * side, 0.36), ab = b - a;
+    float s = clamp(dot(at - a, ab) / dot(ab, ab), 0.0, 1.0);
+    vec2 away = at - a - ab * s;
+    float g = face * exp(-dot(away, away) / 0.019);
+    float off = mix(lift.x, lift.y, s);
+    transformed.y += off * g * 1.25;
+    transformed += objectNormal * uRidge * 1.2 * g;
+    float below = (away.y + 0.09 - off) / 0.055;
+    vShade = face * exp(-below * below - away.x * away.x / 0.01) * uRidge * 5.0;
+  }
+
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  #include <skinning_vertex>
+  vec3 n = normalize(objectNormal);
   vec3 down = vec3(0.0, -1.0, 0.0);
   vec3 comb = down - n * dot(down, n);
   float len = uLength * furLen;
-  vec3 p = position + n * len * t + comb * len * t * t * 0.8;
+  vec3 p = transformed + n * len * t + comb * len * t * t * 0.8;
   p.x += sin(uTime * 1.7 + position.y * 5.0 + position.z * 3.0) * len * t * t * 0.14;
   vec4 world = modelMatrix * vec4(p, 1.0);
   vNormal = normalize(mat3(modelMatrix) * n);
@@ -34,7 +61,7 @@ void main() {
 const fragmentShader = /* glsl */`
 uniform float uDensity;
 varying vec3 vTint, vNormal, vObjNormal, vView, vRoot;
-varying float vT, vLen;
+varying float vT, vLen, vShade;
 
 float hash(vec3 p) {
   p = fract(p * 0.3183099 + vec3(0.11, 0.23, 0.37));
@@ -62,7 +89,7 @@ void main() {
   vec3 sky = vec3(0.50, 0.54, 0.52), ground = vec3(0.25, 0.31, 0.28);
   vec3 light = mix(ground, sky, N.y * 0.5 + 0.5) + vec3(0.66, 0.61, 0.52) * wrap;
   float ao = mix(0.68, 1.05, vT);
-  vec3 color = vTint * (0.9 + 0.2 * hash(cell + 3.0)) * light * ao;
+  vec3 color = vTint * (0.9 + 0.2 * hash(cell + 3.0)) * light * ao * (1.0 - min(vShade, 0.36));
 
   float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.4);
   vec3 mint = vec3(0.27, 0.54, 0.35), pale = vec3(0.50, 0.68, 0.53);
@@ -78,6 +105,8 @@ void main() {
   #include <colorspace_fragment>
 }`
 
+const to = new Vector2()
+
 export class Fur {
   readonly material: ShaderMaterial
   private readonly shells: InstancedBufferGeometry[] = []
@@ -86,7 +115,10 @@ export class Fur {
     this.material = new ShaderMaterial({
       vertexShader,
       fragmentShader,
-      uniforms: { uLayers: { value: layers }, uLength: { value: .105 }, uTime: { value: 0 }, uDensity: { value: 44 } },
+      uniforms: {
+        uLayers: { value: layers }, uLength: { value: .105 }, uTime: { value: 0 }, uDensity: { value: 44 },
+        uBreath: { value: 0 }, uRidge: { value: .03 }, uBrowL: { value: new Vector2() }, uBrowR: { value: new Vector2() },
+      },
     })
   }
 
@@ -99,6 +131,16 @@ export class Fur {
   }
 
   tick(time: number) { this.material.uniforms.uTime!.value = time }
+
+  /** Moves the brows: each side is [inner end, outer end] up or down, `ridge` how far they stand out. */
+  brows(left: readonly [number, number], right: readonly [number, number], ridge: number, k: number) {
+    const u = this.material.uniforms
+    ;(u.uBrowL!.value as Vector2).lerp(to.set(...left), k)
+    ;(u.uBrowR!.value as Vector2).lerp(to.set(...right), k)
+    u.uRidge!.value += (ridge - u.uRidge!.value) * k
+  }
+
+  breathe(amount: number) { this.material.uniforms.uBreath!.value = amount }
 
   /** Turns a plain geometry into a furry mesh, coloured and groomed by `paint`. */
   grow(source: BufferGeometry, paint: Painter) {
@@ -120,6 +162,18 @@ export class Fur {
     g.computeBoundingSphere()
     this.shells.push(g)
     const mesh = new Mesh(g, this.material)
+    mesh.frustumCulled = false
+    return mesh
+  }
+
+  /** The single skinned coat: its geometry already carries colour, fur length and weights. */
+  coat(source: BufferGeometry) {
+    const g = new InstancedBufferGeometry()
+    g.setIndex(source.getIndex())
+    for (const [name, attribute] of Object.entries(source.attributes)) g.setAttribute(name, attribute)
+    g.instanceCount = this.layers
+    this.shells.push(g)
+    const mesh = new SkinnedMesh(g, this.material)
     mesh.frustumCulled = false
     return mesh
   }

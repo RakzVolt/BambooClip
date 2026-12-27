@@ -1,14 +1,54 @@
-export type Eye = 'open' | 'half' | 'arc' | 'closed' | 'squeeze'
 export type MouthName = 'smile' | 'grin' | 'oh' | 'yawn' | 'wail' | 'flat' | 'frown' | 'smirk' | 'think' | 'angry' | 'dizzy' | 'sleep' | 'small'
 
+/** Real eyelids: where the upper and lower edges sit (radians) and how far the upper one slants. */
+export const eyes = {
+  open: { up: .82, low: -.85, tilt: 0 },
+  wide: { up: 1.12, low: -1.1, tilt: 0 },
+  soft: { up: .42, low: -.5, tilt: -.06 },
+  smile: { up: .6, low: -.02, tilt: 0 },
+  laugh: { up: .2, low: -.06, tilt: -.05 },
+  half: { up: .18, low: -.72, tilt: .05 },
+  closed: { up: -.24, low: -.24, tilt: -.06 },
+  tight: { up: -.1, low: -.1, tilt: .16 },
+  angry: { up: .34, low: -.5, tilt: .4 },
+  sad: { up: .44, low: -.7, tilt: -.34 },
+}
+export type Eye = keyof typeof eyes
+
+/** [inner, outer] lift of each brow and how far the ridge stands out. */
+export const brows = {
+  rest: { l: [0, 0], r: [0, 0], ridge: .028 },
+  glad: { l: [.035, .02], r: [.035, .02], ridge: .04 },
+  up: { l: [.11, .085], r: [.11, .085], ridge: .06 },
+  ask: { l: [.12, .08], r: [-.02, 0], ridge: .06 },
+  frown: { l: [-.12, .055], r: [-.12, .055], ridge: .085 },
+  grief: { l: [.12, -.075], r: [.12, -.075], ridge: .075 },
+  pinch: { l: [-.06, -.02], r: [-.06, -.02], ridge: .07 },
+  calm: { l: [-.015, -.03], r: [-.015, -.03], ridge: .022 },
+} satisfies Record<string, { l: [number, number]; r: [number, number]; ridge: number }>
+
+export interface Look {
+  eyes: [Eye, Eye]; mouth: MouthName; brow: keyof typeof brows
+  /** Ears: positive folds them back and down. */
+  ears: number
+  /** Lean of the upper body, forward is positive. */
+  lean: number
+}
+const look = (l: Eye, r: Eye, mouth: MouthName, brow: keyof typeof brows, ears = 0, lean = 0): Look => ({ eyes: [l, r], mouth, brow, ears, lean })
+
 export const moods = {
-  idle: ['open', 'open', 'smile'], happy: ['arc', 'arc', 'grin'], wink: ['open', 'arc', 'smile'],
-  laugh: ['squeeze', 'squeeze', 'grin'], think: ['open', 'open', 'think'], wow: ['open', 'open', 'oh'],
-  love: ['open', 'open', 'grin'], cool: ['open', 'open', 'smirk'], shy: ['arc', 'arc', 'small'],
-  sus: ['half', 'open', 'flat'], angry: ['open', 'open', 'angry'], sad: ['open', 'open', 'frown'],
-  tears: ['open', 'open', 'frown'], cry: ['squeeze', 'squeeze', 'wail'], dizzy: ['open', 'open', 'dizzy'],
-  squint: ['squeeze', 'squeeze', 'flat'], music: ['arc', 'arc', 'oh'], hug: ['closed', 'closed', 'smile'], munch: ['arc', 'arc', 'small'], yawn: ['closed', 'closed', 'yawn'], sleep: ['closed', 'closed', 'sleep'],
-} satisfies Record<string, [Eye, Eye, MouthName]>
+  idle: look('open', 'open', 'smile', 'rest'), happy: look('smile', 'smile', 'grin', 'glad', -.08),
+  wink: look('open', 'closed', 'smile', 'glad'), laugh: look('laugh', 'laugh', 'grin', 'glad', -.1, -.07),
+  think: look('open', 'half', 'think', 'ask'), wow: look('wide', 'wide', 'oh', 'up', -.18, -.08),
+  love: look('soft', 'soft', 'grin', 'glad', .1), cool: look('open', 'open', 'smirk', 'calm'),
+  shy: look('soft', 'soft', 'small', 'grief', .4, .08), sus: look('half', 'half', 'flat', 'ask'),
+  angry: look('angry', 'angry', 'angry', 'frown', .75, .12), sad: look('sad', 'sad', 'frown', 'grief', .6, .13),
+  tears: look('sad', 'sad', 'frown', 'grief', .65, .14), cry: look('tight', 'tight', 'wail', 'grief', .7, -.05),
+  dizzy: look('half', 'half', 'dizzy', 'ask', .3), squint: look('tight', 'tight', 'flat', 'pinch', .2),
+  music: look('closed', 'closed', 'oh', 'glad'), hug: look('closed', 'closed', 'smile', 'calm', .1, .05),
+  munch: look('smile', 'smile', 'small', 'glad'), yawn: look('closed', 'closed', 'yawn', 'up', .35, -.1),
+  sleep: look('closed', 'closed', 'sleep', 'calm', .45, .1),
+} satisfies Record<string, Look>
 
 export type Mood = keyof typeof moods
 

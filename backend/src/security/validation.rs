@@ -1,6 +1,6 @@
 use std::net::IpAddr;
+use std::sync::LazyLock;
 
-use once_cell::sync::Lazy;
 use regex::Regex;
 use url::{Host, Url};
 
@@ -27,16 +27,16 @@ const MEDIA_HOSTS: &[&str] = &[
     "tikwm.com",
 ];
 
-static AKAMAIZED_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)^v\d+[a-z0-9-]*\.akamaized\.net$").expect("valid akamaized regex"));
+static AKAMAIZED_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^v\d+[a-z0-9-]*\.akamaized\.net$").expect("valid akamaized regex"));
 
-static VALID_RANGE_RE: Lazy<Regex> = Lazy::new(|| {
+static VALID_RANGE_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^bytes=(?:\d+-\d*|-\d+)(?:,\s*(?:\d+-\d*|-\d+))*$")
         .expect("valid range regex")
 });
 
-static FILENAME_CLEAN_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"[^\w.-]+").expect("valid filename regex"));
+static FILENAME_CLEAN_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"[^\w.-]+").expect("valid filename regex"));
 
 fn suffix_ok(host: &str, suffix: &str) -> bool {
     let normalized = host.trim().to_ascii_lowercase();
@@ -86,13 +86,13 @@ pub fn to_safe_media_url(raw: &str) -> Option<String> {
         return None;
     }
 
-    let upgraded = if trimmed.len() >= 7 && trimmed[..7].eq_ignore_ascii_case("http://") {
+    let upgraded = if trimmed.get(..7).is_some_and(|p| p.eq_ignore_ascii_case("http://")) {
         format!("https://{}", &trimmed[7..])
     } else {
         trimmed.to_string()
     };
 
-    if upgraded.len() < 8 || !upgraded[..8].eq_ignore_ascii_case("https://") {
+    if !upgraded.get(..8).is_some_and(|p| p.eq_ignore_ascii_case("https://")) {
         return None;
     }
 

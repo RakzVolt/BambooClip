@@ -65,7 +65,7 @@ export function Letters({ text, delay = 0 }: { text: string; delay?: number }) {
   let n = 0
   return <span aria-label={text} role="text">{text.split(' ').map((word, w) => <span key={w} aria-hidden="true">{w > 0 && ' '}<span className="word">{[...word].map((c, k) =>
     <motion.span key={k} className="ch" initial={{ opacity: 0, y: '.7em', rotateX: -90, filter: 'blur(8px)' }} animate={{ opacity: 1, y: 0, rotateX: 0, filter: 'blur(0px)' }}
-      transition={{ type: 'spring', stiffness: 260, damping: 18, delay: delay + n++ * .035 }}><b>{c}</b></motion.span>)}</span></span>)}</span>
+      transition={{ type: 'spring', stiffness: 260, damping: 18, delay: delay + n++ * .012 }}><b>{c}</b></motion.span>)}</span></span>)}</span>
 }
 
 // Cycles through words, flipping letter by letter, with a freshly drawn underline each time.

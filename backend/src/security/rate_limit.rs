@@ -41,6 +41,11 @@ impl SlidingWindowLimiter {
                 }
                 !q.is_empty()
             });
+            // Still full of live keys: start over rather than grow without limit.
+            if buckets.len() > 10_000 {
+                buckets.clear();
+                buckets.shrink_to_fit();
+            }
         }
 
         let entry = buckets.entry(key.to_string()).or_default();

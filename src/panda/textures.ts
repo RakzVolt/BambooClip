@@ -40,12 +40,8 @@ export const iris = () => paint(512, 512, c => {
 })
 
 export const blush = () => paint(128, 128, c => {
-  c.fillStyle = radial(c, 64, 64, 64, [[0, 'rgba(255,100,140,.82)'], [.55, 'rgba(255,110,150,.4)'], [1, 'rgba(255,120,160,0)']])
+  c.fillStyle = radial(c, 64, 64, 64, [[0, 'rgba(255,120,150,.6)'], [.55, 'rgba(255,125,155,.28)'], [1, 'rgba(255,120,160,0)']])
   c.fillRect(0, 0, 128, 128)
-  c.strokeStyle = 'rgba(232,62,110,.55)'
-  c.lineWidth = 4
-  c.lineCap = 'round'
-  for (const x of [46, 64, 82]) { c.beginPath(); c.moveTo(x + 5, 52); c.lineTo(x - 5, 76); c.stroke() }
 })
 
 export const shadow = () => paint(256, 256, c => {

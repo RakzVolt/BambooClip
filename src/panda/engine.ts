@@ -1,16 +1,19 @@
 // Scene, lights, animation loop, moods and touch. React only talks to the returned API.
 import {
-  CatmullRomCurve3, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, type Object3D,
+  CatmullRomCurve3, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D,
   PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three'
+import { JOINT } from './body'
 import { Fur } from './fur'
 import { buildPanda, type Glyph } from './model'
-import { type Eye, type Mood, moods, mouths, type MouthShape } from './moods'
+import { brows, eyes as eyeShapes, type Mood, moods, mouths, type MouthShape } from './moods'
 import { blob, onFace, v3 } from './shapes'
 import { type Stage, type TrickName, tricks } from './tricks'
 import { shadow } from './textures'
 
 export interface PandaApi {
+  /** Resolves once the first frame is on the canvas. */
+  ready: Promise<void>
   feel: (mood: Mood, ms?: number) => void
   cycle: () => void
   wave: () => void
@@ -38,25 +41,46 @@ const span = (p: number, a: number, b: number) => ease(clamp((p - a) / (b - a), 
 /** Overshoots a little before settling, for things that pop into view. */
 const popOut = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2
 
-// the free arm: where it starts and where its paw rests, in body space
-const SHOULDER = v3(-.76, 1.52, .22), REST = v3(.27, -.6, .84), REACH = REST.length(), RESTING = v3(-.76, 1.04, 1.12)
-const POCKET = v3(-1.3, .92, .72), SHOW = v3(-.92, 1.72, 1.55), LIPS = v3(-.3, 1.86, 1.42)
+// paw targets, in the space of the panda as a whole
+const RESTING = v3(-.7, 1.25, 1.1), POCKET = v3(-1.3, .92, .72), SHOW = v3(-.92, 1.72, 1.55), LIPS = v3(-.3, 1.86, 1.42)
+const WAVE = v3(-1.62, 2.22, .95), GRIP = v3(1.5, 1.3, .6), STICK_AT = v3(.74, 1.54, .16)
 const POSES: Partial<Record<Mood, Vector3>> = {
   think: v3(-.34, 1.82, 1.36), shy: v3(-.82, 2.02, 1.26), yawn: v3(-.14, 1.98, 1.46), tears: v3(-.62, 2.22, 1.42),
   cry: v3(-.62, 2.2, 1.44), love: v3(-.16, 1.34, 1.34), laugh: v3(-.34, 1.04, 1.3), wow: v3(-.96, 2.12, 1.14),
-  angry: v3(-1.45, 2.02, .8), sad: v3(-.8, .84, 1.02), sleep: v3(-.68, .78, 1.1), dizzy: v3(-1.05, 2.5, .75),
+  angry: v3(-1.45, 2.02, .8), sad: v3(-.62, 1.1, 1.16), sleep: v3(-.66, 1.1, 1.14), dizzy: v3(-1.05, 2.5, .75),
 }
 
-export function createPanda(host: HTMLElement, { still = false, framing = 'full' }: PandaOptions = {}): PandaApi {
+/** A value that chases its target with a little overshoot, so nothing moves like a machine. */
+function spring(stiffness = 90, damping = 13) {
+  let speed = 0
+  const self = {
+    at: 0,
+    to(target: number, dt: number) {
+      for (let left = dt; left > 0; left -= .016) {
+        const step = Math.min(left, .016)
+        speed += ((target - self.at) * stiffness - speed * damping) * step
+        self.at += speed * step
+      }
+      return self.at
+    },
+    get speed() { return speed },
+  }
+  return self
+}
+
+export function createPanda(host: HTMLElement, skin: ArrayBuffer, { still = false, framing = 'full' }: PandaOptions = {}): PandaApi {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const small = matchMedia('(pointer: coarse)').matches || innerWidth < 700
-  const renderer = new WebGLRenderer({ antialias: !small || devicePixelRatio < 2, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: still })
-  let ratio = Math.min(devicePixelRatio, small ? 1.25 : 1.75)
+  // "default" lets phones stay on their efficient GPU
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'default', preserveDrawingBuffer: still })
+  let ratio = still ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, small ? 1.5 : 1.75)
   renderer.setPixelRatio(ratio)
+  // reading back the compile log makes the page wait for the GPU
+  renderer.debug.checkShaderErrors = false
   host.append(renderer.domElement)
 
   const scene = new Scene()
-  scene.add(new HemisphereLight('#eefaf0', '#12362c', 1.6))
+  scene.add(new HemisphereLight('#eefaf0', '#2c5a4a', 1.6))
   const lamp = (color: string, power: number, x: number, y: number, z: number) => {
     const l = new DirectionalLight(color, power)
     l.position.set(x, y, z)
@@ -66,8 +90,8 @@ export function createPanda(host: HTMLElement, { still = false, framing = 'full'
   lamp('#a5e8c0', 1.5, -5, 2, -1.5)
   lamp('#e4f7d8', 1.1, 5, 1, -1.5)
 
-  const fur = new Fur(still ? 64 : small ? 10 : 18)
-  const rig = buildPanda(fur)
+  const fur = new Fur(still ? 48 : small ? 18 : 28)
+  const rig = buildPanda(fur, skin)
   scene.add(rig.root)
 
   const floor = new Mesh(new PlaneGeometry(4.8, 2.4), new MeshBasicMaterial({ map: shadow(), transparent: true, depthWrite: false }))
@@ -75,10 +99,7 @@ export function createPanda(host: HTMLElement, { still = false, framing = 'full'
   floor.position.set(.1, .03, .3)
   scene.add(floor)
 
-  if (framing === 'head') {
-    for (const child of rig.root.children) child.visible = child === rig.head
-    floor.visible = false
-  }
+  if (framing === 'head') floor.visible = rig.stick.visible = false
 
   const camera = new PerspectiveCamera(24, 1, .1, 60)
   const resize = () => {
@@ -95,14 +116,14 @@ export function createPanda(host: HTMLElement, { still = false, framing = 'full'
   resize()
 
   // ---- tears roll down the cheeks, drop to the floor and splash
-  const water = new MeshPhysicalMaterial({ color: '#59b8ff', emissive: '#0b4f96', roughness: .05, clearcoat: 1, transparent: true, opacity: .9 })
+  const water = new MeshStandardMaterial({ color: '#59b8ff', emissive: '#0b4f96', roughness: .08, transparent: true, opacity: .9 })
   const dropShape = blob(d => v3(d.x * .075 * (1 - .55 * Math.max(0, d.y)), d.y * .085 + .07 * Math.max(0, d.y) ** 3, d.z * .06), 20, 16)
   const bead = new SphereGeometry(.028, 8, 6)
   const cheeks = [-1, 1].map(s => new CatmullRomCurve3([[.42, -.19], [.56, -.3], [.66, -.45], [.62, -.66]].map(([x, y]) => onFace(s * x!, y!, .15))))
   interface Drop { mesh: Mesh; side: number; t: number; speed: number; falling: boolean; world: Vector3 }
   let drops: Drop[] = [], splashes: { mesh: Mesh; speed: Vector3; age: number }[] = [], nextDrop = 0
 
-  const skull = rig.blush[0]!.parent!
+  const skull = rig.skull
   function cry(now: number, dt: number) {
     if ((mood === 'cry' || mood === 'tears') && now > nextDrop) {
       for (const side of mood === 'cry' ? [0, 1] : [0]) {
@@ -149,17 +170,17 @@ export function createPanda(host: HTMLElement, { still = false, framing = 'full'
   let mood: Mood = 'idle', moodTimer = 0, lastAction = performance.now(), held = false, clock = 0
   let mouthNow: MouthShape = mouths.smile, mouthFrom: MouthShape = mouths.smile, mouthTo: MouthShape = mouths.smile, mouthT = 1
   const look = new Vector2(), lookTarget = new Vector2()
-  let blinkAt = 2.5, spin = 0, spinSpeed = 0, dragging = false
-  let since = 0, eyesPending = false, wear = 0, raise = 0, lean = 0, chewing = false
-  const armAt = RESTING.clone(), armTo = v3(), aim = v3(), hand = v3(), rest = v3(), spun = new Quaternion(), zAxis = v3(0, 0, 1)
-  const armVel = v3()
-  // pegas teredam: bagian tubuh tertinggal sedikit lalu mengayun (follow-through)
-  const spring = (k = 70, damp = 9) => {
-    let x = 0, v = 0
-    return (target: number, dt: number) => { v += ((target - x) * k - v * damp) * dt; x += v * dt; return x }
+  let blinkAt = 2.5, spin = 0, spinSpeed = 0, turnedAt = 0, dragging = false
+  let since = 0, wear = 0, raise = 0, lean = 0, chewing = false, nextHeart = 0
+  const armAt = RESTING.clone(), armTo = v3(), target = v3(), hand = v3(), rest = v3()
+  const lids = rig.eyes.map(() => ({ ...eyeShapes.open }))
+  // one spring for each thing that moves the body
+  const sp = {
+    headX: spring(), headY: spring(70, 12), headZ: spring(70, 11), lean: spring(40, 9), sway: spring(35, 7),
+    kickL: spring(80, 9), kickR: spring(80, 9), armX: spring(130, 17), armY: spring(130, 17), armZ: spring(130, 17),
+    ears: spring(120, 9), tail: spring(60, 6),
   }
-  const elbowX = spring(), elbowZ = spring(55, 6), headLag = spring(45, 7), headNod = spring(60, 7)
-  const earLag = spring(120, 6), tailLag = spring(60, 4)
+  sp.armX.at = RESTING.x; sp.armY.at = RESTING.y; sp.armZ.at = RESTING.z
   const bits: { mesh: Mesh; speed: Vector3; age: number }[] = []
   const bit = new SphereGeometry(.035, 8, 6), greens = new MeshBasicMaterial({ color: '#8fd15a' }), puffs = new MeshBasicMaterial({ color: '#daf1de' })
   const kisses: { mesh: Object3D; age: number }[] = []
@@ -181,23 +202,9 @@ export function createPanda(host: HTMLElement, { still = false, framing = 'full'
     return p
   }
 
-  function show(eye: (typeof rig.eyes)[number], kind: Eye) {
-    eye.arc.visible = kind === 'arc'
-    eye.closed.visible = kind === 'closed'
-    eye.squeeze.visible = kind === 'squeeze'
-  }
-  function swapEyes() {
-    const [l, r] = moods[mood]
-    show(rig.eyes[0], l)
-    show(rig.eyes[1], r)
-    eyesPending = false
-  }
   function apply() {
-    const m = moods[mood][2]
-    // the lids shut for a moment and the new eyes appear behind them
+    const m = moods[mood].mouth
     since = 0
-    eyesPending = true
-    if (still || calm) swapEyes()
     mouthFrom = mouthNow
     mouthTo = mouths[m]
     mouthT = 0
@@ -206,17 +213,21 @@ export function createPanda(host: HTMLElement, { still = false, framing = 'full'
       drops = []
       splashes = []
     }
-    rig.brows.visible = mood === 'angry'
-    rig.droop.visible = mood === 'sad' || mood === 'tears' || mood === 'cry'
-    rig.hearts.visible = mood === 'love'
     rig.tongue.visible = mood === 'wink'
-    const symbol: Partial<Record<Mood, Glyph>> = { sleep: 'z', music: 'note', think: 'dot', angry: 'anger', sus: 'sweat', dizzy: 'swirl' }
+    const symbol: Partial<Record<Mood, Glyph>> = { sleep: 'z', music: 'note' }
     for (const k of Object.keys(rig.glyphs) as Glyph[]) for (const s of rig.glyphs[k]) s.visible = symbol[mood] === k
+  }
+  function float(x: number, y: number, z: number) {
+    const heart = rig.heart.clone()
+    heart.scale.setScalar(.8)
+    heart.position.set(x, y, z)
+    rig.root.add(heart)
+    kisses.push({ mesh: heart, age: 0 })
   }
   // ---- idle tricks
   let playing: TrickName | null = null, played = 0, before = 0, nextTrick = 5, bag: TrickName[] = []
   const stage: Stage = {
-    arm: null, headX: 0, headY: 0, headZ: 0, lift: 0, tilt: 0, squash: 0, lean: null, gaze: null, cross: 0,
+    arm: null, headX: 0, headY: 0, headZ: 0, lift: 0, tilt: 0, squash: 0, lean: null, gaze: null, cross: 0, kickL: 0, kickR: 0, sway: 0,
     face: next => { if (mood !== next) { clearTimeout(moodTimer); mood = next; apply() } },
     at: second => before < second && played >= second,
     hop: () => play('jump'), wave: () => play('wave'), ring: () => play('ring'),
@@ -224,17 +235,11 @@ export function createPanda(host: HTMLElement, { still = false, framing = 'full'
     puff: () => {
       for (let i = 0; i < 12; i++) spray(puffs, v3(0, 2.02, 1.3), v3((Math.random() - .5) * 2.4, Math.random() * .8 - .2, 1 + Math.random()))
     },
-    kiss: () => {
-      const heart = rig.hearts.children[0]!.clone()
-      heart.scale.setScalar(.8)
-      heart.position.set(-.2, 2.05, 1.5)
-      rig.root.add(heart)
-      kisses.push({ mesh: heart, age: 0 })
-    },
+    kiss: () => float(-.2, 2.05, 1.5),
     butterfly: at => { rig.butterfly.visible = !!at; if (at) rig.butterfly.position.copy(at) },
     leaf: (at, turn = 0) => { rig.falling.visible = !!at; if (at) { rig.falling.position.copy(at); rig.falling.rotation.set(.5, turn * .4, turn) } },
   }
-  const rest3 = () => Object.assign(stage, { arm: null, headX: 0, headY: 0, headZ: 0, lift: 0, tilt: 0, squash: 0, lean: null, gaze: null, cross: 0 })
+  const rest3 = () => Object.assign(stage, { arm: null, headX: 0, headY: 0, headZ: 0, lift: 0, tilt: 0, squash: 0, lean: null, gaze: null, cross: 0, kickL: 0, kickR: 0, sway: 0 })
   function endTrick() {
     if (!playing) return
     playing = null
@@ -284,6 +289,44 @@ export function createPanda(host: HTMLElement, { still = false, framing = 'full'
     if (next !== 'idle' && next !== 'sleep') moodTimer = window.setTimeout(() => feel('idle'), ms)
   }
 
+  // ---- arms: shoulder and elbow are solved so the paw lands on its target
+  const UPPER = .68, FORE = .68
+  const S = v3(), E = v3(), T = v3(), reach = v3(), pole = v3(), bone = v3()
+  const zAxis = v3(0, 0, 1), rootQ = new Quaternion(), parentQ = new Quaternion(), upperQ = new Quaternion(), foreQ = new Quaternion(), wristQ = new Quaternion()
+  const arms = ([-1, 1] as const).map(s => {
+    const L = s < 0 ? 'L' : 'R'
+    const upper = rig.bones[`arm${L}`], fore = rig.bones[`fore${L}`], end = rig.bones[`hand${L}`]
+    return {
+      side: s, upper, fore, end,
+      elbow: fore.position.clone(), wrist: end.position.clone(),
+      upperDir: JOINT.elbow(s).sub(JOINT.shoulder(s)).normalize(), foreDir: JOINT.hand(s).sub(JOINT.elbow(s)).normalize(),
+    }
+  })
+  /** Point one arm at `goal`; `wrist` is the way the paw should face, relative to the whole panda. */
+  function solve(arm: (typeof arms)[number], goal: Vector3, wrist: Quaternion) {
+    rig.root.worldToLocal(arm.upper.getWorldPosition(S))
+    reach.subVectors(goal, S)
+    const far = Math.max(.3, reach.length())
+    reach.normalize()
+    // he is a soft toy, so a target just out of reach stretches the arm a little
+    const k = clamp(far / (UPPER + FORE - .02), 1, 1.22)
+    const a = UPPER * k, b = FORE * k, d = Math.min(far, a + b - .005)
+    const cos = clamp((a * a + d * d - b * b) / (2 * a * d))
+    pole.set(arm.side, -.55, -.15).addScaledVector(reach, -(arm.side * reach.x - .55 * reach.y - .15 * reach.z)).normalize()
+    E.copy(S).addScaledVector(reach, a * cos).addScaledVector(pole, a * Math.sqrt(1 - cos * cos))
+    T.copy(S).addScaledVector(reach, d)
+
+    rig.root.getWorldQuaternion(rootQ).invert()
+    arm.upper.parent!.getWorldQuaternion(parentQ).premultiply(rootQ)
+    upperQ.setFromUnitVectors(arm.upperDir, bone.subVectors(E, S).normalize())
+    arm.upper.quaternion.copy(parentQ.invert()).multiply(upperQ)
+    foreQ.setFromUnitVectors(arm.foreDir, bone.subVectors(T, E).normalize())
+    arm.fore.quaternion.copy(upperQ).invert().multiply(foreQ)
+    arm.end.quaternion.copy(foreQ).invert().multiply(wrist)
+    arm.fore.position.copy(arm.elbow).multiplyScalar(k)
+    arm.end.position.copy(arm.wrist).multiplyScalar(k)
+  }
+
   // ---- the free paw: glasses, snack, mood poses and waving
   function act(dt: number, t: number) {
     const worn = mood === 'cool' ? 1 : 0
@@ -311,56 +354,46 @@ export function createPanda(host: HTMLElement, { still = false, framing = 'full'
       if (mood === 'music') armTo.y += .25 + Math.sin(t * 10) * .22
     }
     if (stage.arm && !busy) armTo.copy(stage.arm)
-    if (still) armAt.copy(armTo)
-    else if (busy) armAt.lerp(armTo, 1 - Math.exp(-dt * 22))
-    else {
-      // pegas: sedikit melewati target lalu mengayun balik, tidak berhenti mendadak
-      armVel.addScaledVector(hand.copy(armTo).sub(armAt), 90 * dt).multiplyScalar(Math.exp(-dt * 11))
-      armAt.addScaledVector(armVel, dt)
-      armAt.y += Math.sin(t * 1.7 - .8) * .0016
-    }
+    if (still || busy) armAt.copy(armTo)
+    else armAt.set(sp.armX.to(armTo.x, dt), sp.armY.to(armTo.y, dt), sp.armZ.to(armTo.z, dt))
 
+    // waving lifts the paw out to the side and swings it
     const wave = progress('wave')
-    let lift = 0
-    if (wave >= 0 && !busy) lift = -2.4 * ease(clamp(Math.min(wave, 1 - wave) / .2, 0, 1)) + (wave > .2 && wave < .8 ? Math.sin((wave - .2) / .6 * Math.PI * 6) * .26 : 0)
-    raise += (lift - raise) * (still ? 1 : 1 - Math.exp(-dt * 16))
-
-    // aim the arm at the target and slide the shoulder out when it is too far
-    aim.copy(armAt).sub(SHOULDER)
-    const far = aim.length()
-    aim.normalize()
-    rig.waveArm.position.copy(SHOULDER).addScaledVector(aim, Math.max(-.12, far - REACH))
-    rig.waveArm.quaternion.setFromUnitVectors(hand.copy(REST).normalize(), aim).premultiply(spun.setFromAxisAngle(zAxis, raise))
+    const up = wave >= 0 && !busy ? ease(clamp(Math.min(wave, 1 - wave) / .2, 0, 1)) : 0
+    const swing = up ? Math.sin((wave - .2) / .6 * Math.PI * 6) : 0
+    raise += (up - raise) * (still ? 1 : 1 - Math.exp(-dt * 16))
+    target.copy(armAt).lerp(hand.copy(WAVE), raise)
+    target.x += swing * .2 * raise
+    target.y += Math.abs(swing) * -.06 * raise
 
     // resting on his tummy the paw shows its furry back; in action it turns the pads out
-    rig.wavePaw.rotation.z = .45 + Math.sin(t * 2.3) * .07 - clamp(armVel.x * .12, -.3, .3)
-    const resting = 1 - clamp(Math.max(armAt.distanceTo(RESTING) / .4, Math.abs(raise)), 0, 1)
-    rig.wavePaw.rotation.y = -.1 + resting * Math.PI * .92
+    const resting = 1 - clamp(Math.max(armAt.distanceTo(RESTING) / .4, raise * 3), 0, 1)
+    rig.paw.rotation.y = -.1 + resting * Math.PI * .92
+    rig.paw.rotation.z = .45 - raise * (.35 + swing * .45)
 
-    // siku menekuk mengikuti kecepatan tangan dan lambaian
-    const waving = wave > .2 && wave < .8 ? Math.sin((wave - .2) / .6 * Math.PI * 6 - .9) * .5 : 0
-    const free = still || busy || mood === 'munch' ? 0 : 1
-    rig.elbow.rotation.x = elbowX(free * (clamp(armVel.y * .22, -.5, .5) + Math.sin(t * 1.7 - 1) * .07), dt)
-    rig.elbow.rotation.z = elbowZ(free * (waving + clamp(-armVel.x * .2, -.45, .45)), dt)
+    solve(arms[0]!, target, wristQ.identity())
+    // the other paw never lets go of the bamboo, however he moves
+    const c = Math.cos(lean), n = Math.sin(lean), gx = GRIP.x - STICK_AT.x, gy = GRIP.y - STICK_AT.y
+    solve(arms[1]!, hand.set(STICK_AT.x + gx * c - gy * n, STICK_AT.y + gx * n + gy * c, GRIP.z), wristQ.setFromAxisAngle(zAxis, lean))
 
     // glasses travel with the paw, then stay on the face
     rig.shades.visible = wear > .23
     if (rig.shades.visible) {
       rig.root.updateMatrixWorld()
-      rig.skull.worldToLocal(rig.wavePaw.getWorldPosition(hand))
+      rig.skull.worldToLocal(rig.paw.getWorldPosition(hand))
       const held = 1 - span(wear, .66, .82)
       rig.shades.position.copy(hand.sub(rig.shadesGrip)).multiplyScalar(held)
       rig.shades.rotation.z = held * -.16
       const click = wear > .82 && wear < 1 ? Math.sin((wear - .82) / .18 * Math.PI) : 0
       rig.shades.position.y -= click * .07
-      rig.head.rotation.x += click * .09
+      rig.skull.rotation.x += click * .09
     }
 
     // the snack: bitten shorter while he chews, with crumbs falling
     rig.snack.visible = mood === 'munch' && since > .2
     if (rig.snack.visible) {
       rig.root.updateMatrixWorld()
-      rig.root.worldToLocal(rig.wavePaw.getWorldPosition(rig.snack.position))
+      rig.root.worldToLocal(rig.paw.getWorldPosition(rig.snack.position))
       rig.snack.position.x += .16
       rig.snack.position.y += .08
       rig.snack.position.z += .12
@@ -371,7 +404,7 @@ export function createPanda(host: HTMLElement, { still = false, framing = 'full'
       const bite = Math.abs(Math.sin(since * 9))
       mouthNow = rig.mouthFrom(mouths.small, mouths.oh, bite)
       rig.setMouth(mouthNow)
-      rig.head.rotation.x += bite * .035
+      rig.skull.rotation.x += bite * .035
       if (clock > nextBit) {
         nextBit = clock + .28
         spray(greens, v3(-.15 + Math.random() * .2, 1.95, 1.35), v3(Math.random() - .5, .6, .3))
@@ -397,82 +430,110 @@ export function createPanda(host: HTMLElement, { still = false, framing = 'full'
     look.lerp(lookTarget, 1 - Math.exp(-dt * 9))
 
     since += dt
-    if (eyesPending && since > .11) swapEyes()
     if (mouthT < 1) {
       mouthT = still ? 1 : Math.min(1, mouthT + dt * 6)
       mouthNow = rig.mouthFrom(mouthFrom, mouthTo, ease(mouthT))
       rig.setMouth(mouthNow)
     }
 
+    const face = moods[mood], settle = still ? 1 : 1 - Math.exp(-dt * 10)
+    const set = (s: ReturnType<typeof spring>, to: number) => still ? (s.at = to) : s.to(to, dt)
+
+    // ---- the whole body: weight shifts, breathing, legs, and a head that leads with a slight lag
     const breath = Math.sin(t * 1.7)
-    rig.body.scale.set(1 + breath * .006, 1 + breath * .012, 1 + breath * .008)
-    rig.head.position.y = 1.76 + breath * .024
-    rig.head.rotation.set(look.y * .16 + (mood === 'sleep' ? .16 : 0), look.x * .34, -look.x * .05 + Math.sin(t * .8) * .016 + (mood === 'think' ? .1 : 0))
-    if (mood === 'dizzy') rig.head.rotation.z = Math.sin(t * 6) * .12
-    if (mood === 'music') rig.head.rotation.z = Math.sin(t * 5) * .1
-    rig.head.rotation.x += stage.headX
-    rig.head.rotation.y += stage.headY
-    rig.head.rotation.z += stage.headZ
-    rig.tail.rotation.y = Math.sin(t * 2.6) * .3
-    rig.scarfTail.rotation.z = Math.sin(t * 2) * .09
-    rig.bell.rotation.z = Math.sin(t * 2.2) * .08
+    fur.breathe(calm ? 0 : Math.max(0, breath) * .014)
+    const idleSway = Math.sin(t * .83) * .03 + Math.sin(t * .31 + 2) * .02
+    const moodSway = mood === 'music' ? Math.sin(t * 5) * .14 : mood === 'laugh' ? Math.sin(t * 13) * .035
+      : mood === 'dizzy' ? Math.sin(t * 3.2) * .16 : mood === 'happy' || mood === 'love' ? Math.sin(t * 3) * .07 : 0
+    const sway = set(sp.sway, idleSway + moodSway + stage.sway + stage.headZ * .25)
+    const pitch = set(sp.lean, face.lean + stage.headX * .3 + (mood === 'cry' ? Math.sin(t * 8) * .03 : 0) + (mood === 'angry' ? Math.sin(t * 19) * .012 : 0))
+
+    const headX = set(sp.headX, look.y * .16 + face.lean * .5 + (mood === 'sleep' ? .12 : 0) + stage.headX)
+    const headY = set(sp.headY, look.x * .34 + (mood === 'hug' ? .12 : 0) + stage.headY)
+    const headZ = set(sp.headZ, -look.x * .05 + Math.sin(t * .8) * .02 + (mood === 'think' ? .12 : 0)
+      + (mood === 'dizzy' ? Math.sin(t * 6) * .12 : 0) + (mood === 'music' ? Math.sin(t * 5) * .1 : 0)
+      + (mood === 'hug' ? -.15 + Math.sin(t * 2.2) * .03 : 0) + stage.headZ)
+
+    const b = rig.bones
+    b.hips.position.set(JOINT.hips.x + sway * .12, JOINT.hips.y + breath * .004, JOINT.hips.z)
+    b.hips.rotation.set(0, headY * .08, -sway * .3)
+    b.spine.rotation.set(pitch * .55, headY * .14, sway * .45)
+    b.chest.rotation.set(pitch * .45 - breath * .012, headY * .16, -sway * .3 + headZ * .14)
+    b.neck.rotation.set(headX * .45 - pitch * .4 + breath * .008, headY * .26, headZ * .4)
+    b.head.rotation.set(headX * .55 - pitch * .3, headY * .36, headZ * .5 - sway * .12)
+    b.head.position.y = .16 + breath * .012
+    rig.skull.rotation.x = 0
+
+    const kicking = mood === 'laugh' ? 9 : mood === 'happy' || mood === 'music' || mood === 'munch' ? 5 : mood === 'angry' ? 11 : 0
+    const kick = (i: number) => kicking ? Math.max(0, Math.sin(t * kicking + i * Math.PI)) * (mood === 'music' ? .28 : .2) : 0
+    ;([['legL', 'footL', sp.kickL, stage.kickL], ['legR', 'footR', sp.kickR, stage.kickR]] as const).forEach(([leg, foot, spr, asked], i) => {
+      const up = set(spr, asked + kick(i))
+      b[leg].rotation.set(-up * .7, up * (i ? .12 : -.12), sway * .2)
+      // now and then the toes curl by themselves
+      const wiggle = Math.max(0, Math.sin(t * .9 + i * 2.1) - .82) * Math.sin(t * 15) * 1.1
+      b[foot].rotation.set(-up * .45 + wiggle * .18, 0, spr.speed * .02 * (i ? 1 : -1))
+    })
+
+    rig.tail.rotation.y = set(sp.tail, Math.sin(t * (mood === 'happy' || mood === 'love' ? 11 : 2.6)) * .35)
+    rig.scarfTail.rotation.z = Math.sin(t * 2) * .09 - sway * .5
+    rig.bell.rotation.z = Math.sin(t * 2.2) * .06 - sway * .8
     rig.bamboo.rotation.z = -.035 + Math.sin(t * .9) * .008
     const rustle = mood === 'hug' || mood === 'music' || mood === 'munch' ? 2 : 1
     rig.leaves.forEach((l, i) => { l.rotation.x = Math.sin(t * 2 * rustle + i * 1.7) * .16 * rustle })
     // hugging pulls the stalk against his cheek; music makes him rock it
-    const tilt = stage.lean ?? (mood === 'hug' ? .4 + Math.sin(t * 2.2) * .035 : mood === 'music' ? Math.sin(t * 5) * .09 : mood === 'munch' ? .08 : Math.sin(t * .7) * .018)
+    const tilt = stage.lean ?? (mood === 'hug' ? .4 + Math.sin(t * 2.2) * .035 : mood === 'music' ? Math.sin(t * 5) * .09 : mood === 'munch' ? .08 : Math.sin(t * .7) * .018 - sway * .25)
     lean += (tilt - lean) * (still ? 1 : 1 - Math.exp(-dt * 6))
     rig.stick.rotation.z = lean
-    rig.stick.position.y = 1.54 + Math.sin(t * 1.7 - .5) * .022
-    const happy = mood === 'happy' || mood === 'laugh' || mood === 'music' || mood === 'love'
-    rig.feet.forEach((foot, i) => {
-      const s = i ? 1 : -1, wiggle = Math.sin(t * (happy ? 8 : 1.6) + i * 2.1)
-      foot.rotation.set(-.08 + wiggle * (happy ? .16 : .05), s * .2, s * -.14 + wiggle * (happy ? .09 : .025))
-    })
-    rig.body.rotation.z = Math.sin(t * .85) * .014
-    if (mood === 'hug') { rig.head.rotation.z = -.15 + Math.sin(t * 2.2) * .03; rig.head.rotation.y += .12 }
 
     // a small bounce every time the face changes
     const pop = still || calm || since > .45 ? 0 : Math.sin(since / .45 * Math.PI * 2) * (1 - since / .45)
-    rig.head.scale.set(1 + pop * .05, 1 - pop * .065, 1 + pop * .05)
+    b.head.scale.set(1 + pop * .025, 1 - pop * .03, 1 + pop * .025)
     const grown = still || calm ? 1 : popOut(clamp((since - .08) / .34, .001, 1))
-    for (const o of [rig.brows, rig.droop, rig.tongue]) o.scale.setScalar(o === rig.tongue ? 1 : .6 + .4 * grown)
-    rig.brows.position.y = (1 - grown) * .2
-    rig.droop.position.y = (1 - grown) * -.12
 
-    // eyes: gaze, blinking and lids
-    if (clock > blinkAt + .16) blinkAt = clock + 2 + Math.random() * 3.5
-    const blinking = !calm && !still && clock > blinkAt && (mood === 'idle' || mood === 'think')
-    const [l, r] = moods[mood]
+    // ---- face: brows are part of the skin, eyes are made by real lids
+    const brow = brows[face.brow]
+    fur.brows(brow.l, brow.r, brow.ridge, settle)
+    if (clock > blinkAt + .15) blinkAt = clock + 2 + Math.random() * 3.5
+    const blinking = !calm && !still && clock > blinkAt && !['closed', 'tight'].includes(face.eyes[0])
     rig.eyes.forEach((eye, i) => {
-      const kind: Eye = i ? r : l
-      const want = eyesPending || blinking || kind === 'arc' || kind === 'closed' || kind === 'squeeze' ? 1.57
-        : kind === 'half' ? .12 : mood === 'angry' ? -.45 : mood === 'sad' || mood === 'tears' ? -.6 : -.92
-      eye.lid.rotation.x = still ? want : eye.lid.rotation.x + (want - eye.lid.rotation.x) * (1 - Math.exp(-dt * 32))
-      eye.glints.visible = eye.lid.rotation.x < .5 && mood !== 'dizzy' && mood !== 'love'
+      const side = i ? 1 : -1, name = face.eyes[i]!, lid = lids[i]!
+      const want = blinking ? eyeShapes.closed : eyeShapes[name]
+      const k = still ? 1 : 1 - Math.exp(-dt * (blinking ? 34 : 16))
+      lid.up += (want.up - lid.up) * k
+      lid.low += (want.low - lid.low) * k
+      lid.tilt += (want.tilt - lid.tilt) * k
+      // open lids follow where he looks, as real ones do
+      const follow = lid.up > .5 ? -look.y * .14 : 0
+      eye.upper.rotation.set(-(lid.up + follow), 0, side * lid.tilt)
+      eye.lower.rotation.set(-(lid.low + follow * .5), 0, side * lid.tilt * .3)
+      eye.glints.visible = lid.up > .3 && lid.up - lid.low > .5
       const up = mood === 'think' ? -.34 : 0
-      eye.ball.rotation.set(clamp(look.y * .11 + up, -.22, .14), look.x * .15 + (mood === 'think' ? .09 : 0) + (i ? -1 : 1) * stage.cross * .24, 0)
-      const size = mood === 'wow' ? 1.08 : mood === 'sad' || mood === 'tears' ? 1.03 : 1
-      eye.ball.scale.setScalar(size)
-      eye.glints.position.set(Math.sin(eye.ball.rotation.y) * .17, -Math.sin(eye.ball.rotation.x) * .17, mood === 'sad' || mood === 'tears' ? .006 : 0)
+      const roll = mood === 'dizzy' ? clock * 7 * -side : 0
+      eye.ball.rotation.set(look.y * .2 + up + (roll && Math.sin(roll) * .35), look.x * .28 + (mood === 'think' ? .2 : 0) - side * stage.cross * .34 + (roll && Math.cos(roll) * .35), 0)
+      eye.ball.scale.setScalar(mood === 'wow' ? 1.03 : 1)
+      eye.glints.position.set(look.x * .012, -look.y * .012, 0)
     })
-    const rosy = mood === 'love' || mood === 'shy' || mood === 'happy' || mood === 'laugh' ? 1.22 : 1
-    for (const b of rig.blush) b.scale.setScalar(b.scale.x + (rosy - b.scale.x) * (still ? 1 : 1 - Math.exp(-dt * 8)))
-    rig.hearts.children.forEach(h => h.scale.setScalar((1.1 + Math.max(0, Math.sin(clock * 9)) * .16) * grown))
+    const rosy = mood === 'love' || mood === 'shy' || mood === 'happy' || mood === 'laugh' ? 1.18 : .9
+    for (const c of rig.blush) c.scale.setScalar(c.scale.x + (rosy - c.scale.x) * (still ? 1 : 1 - Math.exp(-dt * 8)))
+    if (mood === 'love' && !calm && clock > nextHeart) {
+      nextHeart = clock + .7
+      float((Math.random() - .5) * 2.4, 2.9 + Math.random() * .4, 1)
+    }
 
     for (const list of Object.values(rig.glyphs)) list.forEach((s, i) => {
       if (!s.visible) return
-      const home = s.userData.home as Vector3, turn = s.userData.spin as number | undefined
-      if (turn) { s.material.rotation -= dt * 7 * turn; return }
+      const home = s.userData.home as Vector3
       s.position.set(home.x + Math.sin(t * 2.4 + i) * .05, home.y + Math.sin(t * 3 - i * 1.3) * .09, home.z)
-      if (s.userData.size) s.scale.setScalar((s.userData.size as number) * grown * (1 + Math.sin(t * (mood === 'angry' ? 12 : 3) - i) * .09))
+      s.scale.setScalar((s.userData.size as number) * grown * (1 + Math.sin(t * 3 - i) * .09))
     })
 
-    // gestures
-    act(dt, t)
+    // ears fold with the mood, lag behind the head, and flick when touched
+    const back = set(sp.ears, face.ears)
     rig.ears.forEach((ear, i) => {
+      const side = i ? 1 : -1
       const p = progress(i ? 'flickR' : 'flickL')
-      ear.rotation.z = p < 0 ? 0 : Math.sin(p * Math.PI * 4) * .34 * (1 - p) * (i ? 1 : -1)
+      const flick = p < 0 ? 0 : Math.sin(p * Math.PI * 4) * .34 * (1 - p) * side
+      ear.rotation.set(-back * .55, 0, flick - side * back * .28 + sp.headZ.speed * .05)
     })
     const boop = progress('boop')
     rig.nose.scale.set(1 + (boop < 0 ? 0 : Math.sin(boop * Math.PI * 3) * .4 * (1 - boop)), 1 - (boop < 0 ? 0 : Math.sin(boop * Math.PI * 3) * .28 * (1 - boop)), 1)
@@ -492,34 +553,24 @@ export function createPanda(host: HTMLElement, { still = false, framing = 'full'
     rig.root.rotation.z = stage.tilt
 
     if (!dragging) {
-      // spring back to face the front after a drag
-      spinSpeed += (-spin * 30 - spinSpeed * 7) * dt
+      // a flick keeps him turning; left alone for a while he faces the front again
       spin += spinSpeed * dt
+      spinSpeed *= Math.exp(-dt * 3.5)
+      if (Math.abs(spinSpeed) < .4 && performance.now() - turnedAt > 7000) {
+        const front = Math.round(spin / (Math.PI * 2)) * Math.PI * 2
+        spin += (front - spin) * (1 - Math.exp(-dt * 3))
+      }
     }
     rig.root.rotation.y = spin + look.x * .05
+    act(dt, t)
 
-    if (!still && !calm) {
-      // pindah tumpuan: badan bergeser, kepala dan telinga menyusul belakangan
-      const sway = Math.sin(t * 1.15), bob = Math.sin(t * 2.3)
-      rig.root.position.x = sway * .045
-      rig.root.rotation.z += sway * .022
-      rig.body.rotation.z = -sway * .03
-      rig.body.rotation.y = Math.sin(t * .9 - .6) * .045
-      const lagZ = headLag(-sway * .07 - spin * .12, dt), nod = headNod(y * .45 - squash * 1.4 + bob * .018, dt)
-      rig.head.rotation.z += lagZ
-      rig.head.rotation.x += nod
-      rig.head.position.x = lagZ * -.22
-      const flop = earLag(lagZ * 1.8 + nod * 1.2, dt)
-      rig.ears.forEach((ear, i) => { ear.rotation.x = flop * .9; ear.rotation.z += (i ? 1 : -1) * (flop * .5 + Math.sin(t * 1.9 + i * 2) * .035) })
-      rig.tail.rotation.y = tailLag(Math.sin(t * 2.6) * .45 - sway * .3, dt)
-      rig.feet.forEach((foot, i) => { foot.position.y = .52 + Math.max(0, (i ? -sway : sway) - .35) * .13 })
-    }
     cry(clock, dt)
     renderer.render(scene, camera)
   }
 
   apply()
   const api: PandaApi = {
+    ready: Promise.resolve(),
     feel,
     cycle: () => {
       const all = Object.keys(moods) as Mood[]
@@ -549,13 +600,13 @@ export function createPanda(host: HTMLElement, { still = false, framing = 'full'
   const stop = new AbortController()
   const { signal } = stop
   const ray = new Raycaster(), pointer = new Vector2()
-  let down: { x: number; y: number; at: number; spin: number } | null = null, taps: number[] = [], mode = 0
+  let down: { x: number; y: number; at: number; spin: number; lastX: number; moved: number } | null = null, taps: number[] = [], mode = 0
 
   const partAt = (e: PointerEvent) => {
     const b = canvas.getBoundingClientRect()
     pointer.set((e.clientX - b.x) / b.width * 2 - 1, -((e.clientY - b.y) / b.height) * 2 + 1)
     ray.setFromCamera(pointer, camera)
-    const hit = ray.intersectObject(rig.root, true).find(h => h.object.visible && h.object.type === 'Mesh')
+    const hit = ray.intersectObject(rig.root, true).find(h => h.object.visible && 'isMesh' in h.object)
     if (!hit) return null
     for (let o: Object3D | null = hit.object; o; o = o.parent) if (o.userData.part) return o.userData.part as string
     return 'body'
@@ -578,20 +629,29 @@ export function createPanda(host: HTMLElement, { still = false, framing = 'full'
       play('jump')
     }
   }
-  canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, at: performance.now(), spin }; canvas.setPointerCapture(e.pointerId) }, { signal })
+  canvas.addEventListener('pointerdown', e => {
+    const now = performance.now()
+    down = { x: e.clientX, y: e.clientY, at: now, spin, lastX: e.clientX, moved: now }
+    spinSpeed = 0
+    canvas.setPointerCapture(e.pointerId)
+  }, { signal })
   canvas.addEventListener('pointermove', e => {
     if (!down || Math.abs(e.clientX - down.x) < 8 && !dragging) return
     dragging = true
-    spin = clamp(down.spin + (e.clientX - down.x) * .011, -1.25, 1.25)
+    const now = performance.now()
+    spinSpeed = clamp((e.clientX - down.lastX) * .012 / Math.max(.016, (now - down.moved) / 1000), -9, 9)
+    down.lastX = e.clientX
+    down.moved = turnedAt = now
+    spin = down.spin + (e.clientX - down.x) * .012
   }, { signal })
   canvas.addEventListener('pointerup', e => {
     if (down && !dragging && performance.now() - down.at < 600) tap(e)
-    down = null; dragging = false; spinSpeed = 0
+    // a finger that stopped before lifting should not fling him
+    if (down && performance.now() - down.moved > 90) spinSpeed = 0
+    down = null; dragging = false
   }, { signal })
-  canvas.addEventListener('pointercancel', () => { down = null; dragging = false }, { signal })
+  canvas.addEventListener('pointercancel', () => { down = null; dragging = false; spinSpeed = 0 }, { signal })
 
-  // di HP tidak ada kursor: kembali menghadap depan setelah jari diangkat
-  if (small) for (const type of ['pointerup', 'pointercancel', 'touchend'] as const) addEventListener(type, () => { if (!held) lookTarget.set(0, 0) }, { passive: true, signal })
   const wake = () => {
     lastAction = performance.now()
     if (mood === 'sleep' && !playing) { feel('wow', 900); play('jump') }
@@ -606,28 +666,37 @@ export function createPanda(host: HTMLElement, { still = false, framing = 'full'
   }, 500)
   const sobbing = setInterval(() => { if (mood === 'cry') play('sob') }, 800)
 
-  // ---- loop: paused off screen, and lighter on slow devices
-  let raf = 0, previous = performance.now(), visible = true, slow = 0, frames = 0
+  // ---- loop: paused off screen, capped so the phone stays cool, lighter on slow devices
+  let raf = 0, previous = performance.now(), visible = true, late = 0, frames = 0
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick)
-    if (now - previous < 15) return
-    const dt = Math.min((now - previous) / 1000, .05)
+    const lively = dragging || playing || Math.abs(spinSpeed) > .2 || now - lastAction < 2000 || since < 1
+    const fps = mood === 'sleep' ? 20 : lively ? (small ? 45 : 60) : 30
+    const gap = now - previous
+    if (gap < 1000 / fps - 5) return
     previous = now
     if (!visible) return
-    frame(dt)
-    slow += dt
+    frame(Math.min(gap / 1000, .07))
+    if (gap > 1600 / fps) late++
     if (++frames === 90) {
-      if (slow / frames > 1 / 40 && fur.count > 8) {
-        fur.setLayers(fur.count - 3)
+      if (late > 45 && fur.count > 10) {
+        fur.setLayers(fur.count - 4)
         ratio = Math.max(1, ratio - .25)
         renderer.setPixelRatio(ratio)
         resize()
       }
-      slow = 0
+      late = 0
       frames = 0
     }
   }
-  raf = requestAnimationFrame(tick)
+  // shaders compile on the GPU's own thread where the browser allows it, so scrolling and
+  // typing keep working while the picture is still up
+  api.ready = renderer.compileAsync(scene, camera).then(() => {
+    if (stop.signal.aborted) return
+    previous = performance.now()
+    frame(0)
+    raf = requestAnimationFrame(tick)
+  })
   const seen = new IntersectionObserver(([entry]) => { visible = entry!.isIntersecting })
   seen.observe(host)
   const sized = new ResizeObserver(resize)

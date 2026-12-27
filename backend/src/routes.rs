@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::LazyLock;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -7,17 +8,13 @@ use axum::body::Body;
 use axum::extract::{Query, State};
 use axum::http::{header, Extensions, HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
-use once_cell::sync::Lazy;
 use regex::Regex;
 use reqwest::header::{ACCEPT_ENCODING, COOKIE, RANGE, REFERER, USER_AGENT};
 use serde_json::json;
 use url::Url;
 
-use bytes::Bytes;
-
-use crate::cache::{parse_byte_range, InfoCache, MediaCache, MAX_CACHED_OBJECT_BYTES};
-use crate::error::{json_response, ApiError};
-use crate::models::MediaToken;
+use crate::cache::InfoCache;
+use crate::error::{json_bytes_response, json_response, ApiError};
 use crate::security::{
     extract_client_key, is_media_host, is_valid_range_header, map_safe_media_ext,
     sanitize_cookie_header, sanitize_filename_base, SlidingWindowLimiter,
@@ -25,28 +22,14 @@ use crate::security::{
 use crate::tiktok::{fetch_follow, get_info, UA};
 use crate::token::decode_token;
 
-static PATH_EXT_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)\.([a-z0-9]{2,4})$").expect("valid path ext regex"));
-
-static VERCEL_OG_IMAGE_RE: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)https://wittens\.vercel\.app/og-image\.png(?:\?v=\d+)?")
-        .expect("valid vercel og-image regex")
-});
-
-static VERCEL_OG_SQUARE_RE: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)https://wittens\.vercel\.app/og-square\.png(?:\?v=\d+)?")
-        .expect("valid vercel og-square regex")
-});
-
-static VERCEL_ROOT_URL_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)https://wittens\.vercel\.app/").expect("valid vercel root regex"));
+static PATH_EXT_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\.([a-z0-9]{2,4})$").expect("valid path ext regex"));
 
 pub struct AppState {
     pub version: String,
     pub is_prod: bool,
     pub client: reqwest::Client,
     pub info_cache: InfoCache,
-    pub media_cache: MediaCache,
     pub upstream_timeout: Duration,
     pub download_connect_timeout: Duration,
     pub info_limiter: SlidingWindowLimiter,
@@ -54,92 +37,6 @@ pub struct AppState {
     pub static_dir: Option<PathBuf>,
     pub index_html: Option<String>,
     pub app_url: Option<String>,
-    pub prefetch: bool,
-}
-
-fn spawn_media_prefetch(state: Arc<AppState>, token: MediaToken) {
-    if !state.prefetch || !state.media_cache.try_begin_prefetch(&token.u) {
-        return;
-    }
-
-    tokio::spawn(async move {
-        let url_key = token.u.clone();
-        let mut upstream_headers = reqwest::header::HeaderMap::new();
-        upstream_headers.insert(USER_AGENT, HeaderValue::from_static(UA));
-        upstream_headers.insert(REFERER, HeaderValue::from_static("https://www.tiktok.com/"));
-        upstream_headers.insert(ACCEPT_ENCODING, HeaderValue::from_static("identity"));
-
-        let safe_cookie = sanitize_cookie_header(&token.c);
-        if !safe_cookie.is_empty() {
-            if let Ok(val) = HeaderValue::from_str(&safe_cookie) {
-                upstream_headers.insert(COOKIE, val);
-            }
-        }
-
-        let work = async {
-            let followed =
-                fetch_follow(&state.client, &token.u, &upstream_headers, is_media_host).await.ok()?;
-            let mut up = followed.response;
-            if up.status() != reqwest::StatusCode::OK {
-                return None;
-            }
-
-            if let Some(cl) = up.content_length() {
-                if cl as usize > MAX_CACHED_OBJECT_BYTES {
-                    return None;
-                }
-            }
-
-            let raw_ct = up
-                .headers()
-                .get(reqwest::header::CONTENT_TYPE)
-                .and_then(|v| v.to_str().ok())
-                .unwrap_or("application/octet-stream")
-                .split(';')
-                .next()
-                .unwrap_or("application/octet-stream")
-                .trim()
-                .to_ascii_lowercase();
-
-            let mapped_ext = map_safe_media_ext(&raw_ct)?;
-            let mut buf = Vec::with_capacity(
-                up.content_length()
-                    .map(|n| (n as usize).min(MAX_CACHED_OBJECT_BYTES))
-                    .unwrap_or(256 * 1024),
-            );
-
-            while let Some(chunk) = up.chunk().await.ok()? {
-                if buf.len().saturating_add(chunk.len()) > MAX_CACHED_OBJECT_BYTES {
-                    return None;
-                }
-                buf.extend_from_slice(&chunk);
-            }
-
-            if !buf.is_empty() {
-                state.media_cache.insert(
-                    url_key.clone(),
-                    Bytes::from(buf),
-                    raw_ct,
-                    mapped_ext.to_string(),
-                    true,
-                );
-            }
-            Some(())
-        };
-
-        let _ = tokio::time::timeout(Duration::from_secs(12), work).await;
-        state.media_cache.finish_prefetch(&url_key);
-    });
-}
-
-fn extract_token_from_dl_path(dl_path: &str) -> Option<MediaToken> {
-    let query_str = dl_path.split_once('?')?.1;
-    for pair in query_str.split('&') {
-        if let Some(val) = pair.strip_prefix("t=") {
-            return decode_token(val).ok();
-        }
-    }
-    None
 }
 
 pub async fn handle_health(State(state): State<Arc<AppState>>, method: Method) -> Response {
@@ -196,21 +93,16 @@ pub async fn handle_info(
     )
     .await
     {
-        Ok(info) => {
-            // Proactively warm the #1 HD video stream and cover image in RAM so preview & download start instantly.
-            if method == Method::GET {
-                if let Some(dl_path) = info.get("video").and_then(|v| v.get("dl")).and_then(|v| v.as_str()) {
-                    if let Some(token) = extract_token_from_dl_path(dl_path) {
-                        spawn_media_prefetch(state.clone(), token);
-                    }
-                }
-                if let Some(cover_path) = info.get("cover").and_then(|v| v.get("dl")).and_then(|v| v.as_str()) {
-                    if let Some(token) = extract_token_from_dl_path(cover_path) {
-                        spawn_media_prefetch(state.clone(), token);
-                    }
-                }
+        Ok(body) => {
+            let mut response = json_bytes_response(StatusCode::OK, &method, body);
+            if !bypass_cache {
+                // Vercel's edge keeps the answer for two minutes, so repeat links skip the function.
+                response.headers_mut().insert(
+                    HeaderName::from_static("vercel-cdn-cache-control"),
+                    HeaderValue::from_static("max-age=120"),
+                );
             }
-            json_response(StatusCode::OK, &method, &info)
+            response
         }
         Err(err) => err.into_response_for_method(&method),
     }
@@ -264,77 +156,6 @@ pub async fn handle_download(
         .map(str::trim)
         .filter(|r| is_valid_range_header(r))
         .map(str::to_string);
-
-    // Fast path: serve directly from bounded RAM MediaCache when already warmed.
-    if let Some(cached) = state.media_cache.get(&token.u) {
-        let total_len = cached.bytes.len();
-        let filename = format!("{name}.{}", cached.ext);
-        let disposition = if inline_requested && cached.is_safe_inline {
-            "inline"
-        } else {
-            "attachment"
-        };
-
-        let (status, slice, content_range_hdr) = if let Some(range_str) = requested_range.as_deref()
-        {
-            match parse_byte_range(range_str, total_len) {
-                Ok((start, end)) => (
-                    StatusCode::PARTIAL_CONTENT,
-                    cached.bytes.slice(start..=end),
-                    Some(format!("bytes {start}-{end}/{total_len}")),
-                ),
-                Err(()) => {
-                    return ApiError::new(
-                        StatusCode::RANGE_NOT_SATISFIABLE,
-                        "range_not_satisfiable",
-                        "Requested byte range is not satisfiable.",
-                    )
-                    .with_header(
-                        header::CONTENT_RANGE,
-                        HeaderValue::from_str(&format!("bytes */{total_len}"))
-                            .unwrap_or_else(|_| HeaderValue::from_static("bytes */0")),
-                    )
-                    .into_response_for_method(&method);
-                }
-            }
-        } else {
-            (StatusCode::OK, cached.bytes.clone(), None)
-        };
-
-        let mut builder = Response::builder()
-            .status(status)
-            .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
-            .header(header::REFERRER_POLICY, "no-referrer")
-            .header(header::CONTENT_TYPE, cached.content_type)
-            .header(
-                header::CONTENT_DISPOSITION,
-                format!("{disposition}; filename=\"{filename}\""),
-            )
-            .header(HeaderName::from_static("x-filename"), filename)
-            .header(header::CACHE_CONTROL, "private, max-age=300")
-            .header(header::ACCEPT_RANGES, "bytes")
-            .header(header::CONTENT_LENGTH, slice.len().to_string());
-
-        if let Some(cr) = content_range_hdr {
-            builder = builder.header(header::CONTENT_RANGE, cr);
-        }
-
-        if method == Method::HEAD {
-            return builder
-                .body(Body::empty())
-                .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
-        }
-
-        return builder
-            .body(Body::from(slice))
-            .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
-    }
-
-    // If a preview range request missed cache, warm the full asset in the background so
-    // subsequent seeks and Download clicks are served straight from RAM.
-    if method == Method::GET && requested_range.is_some() {
-        spawn_media_prefetch(state.clone(), token.clone());
-    }
 
     let mut upstream_headers = reqwest::header::HeaderMap::new();
     upstream_headers.insert(USER_AGENT, HeaderValue::from_static(UA));
@@ -477,7 +298,7 @@ pub async fn handle_download(
             format!("{disposition}; filename=\"{filename}\""),
         )
         .header(HeaderName::from_static("x-filename"), filename)
-        .header(header::CACHE_CONTROL, "private, max-age=300");
+        .header(header::CACHE_CONTROL, "private, max-age=3600");
 
     for header_name in [
         header::CONTENT_LENGTH,
@@ -537,23 +358,12 @@ fn resolve_public_origin(headers: &HeaderMap, app_url: Option<&str>) -> Option<S
         .map(|u| u.origin().ascii_serialization())
 }
 
+/// Social crawlers need absolute image URLs; the build leaves them root-relative.
 fn inject_absolute_social_urls(html: &str, origin: Option<&str>) -> String {
-    let Some(origin) = origin else {
-        return html.to_string();
-    };
-    let og_image = format!("{origin}/og-image.png");
-    let og_square = format!("{origin}/og-square.png");
-    let canonical = format!("{origin}/");
-
-    let updated = VERCEL_OG_IMAGE_RE
-        .replace_all(html, og_image.as_str())
-        .into_owned();
-    let updated = VERCEL_OG_SQUARE_RE
-        .replace_all(&updated, og_square.as_str())
-        .into_owned();
-    VERCEL_ROOT_URL_RE
-        .replace_all(&updated, canonical.as_str())
-        .into_owned()
+    match origin {
+        Some(origin) => html.replace("content=\"/", &format!("content=\"{origin}/")),
+        None => html.to_string(),
+    }
 }
 
 pub async fn handle_spa_fallback(

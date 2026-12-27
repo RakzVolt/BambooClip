@@ -1,14 +1,19 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm install",
+  "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
     "api/index.rs": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "memory": 512
     }
   },
   "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
     {
       "source": "/(og-image\\.png|og-image\\.jpg|og-square\\.png|og\\.png)",
       "headers": [
@@ -41,13 +46,8 @@
     }
   ],
   "rewrites": [
-    {
-      "source": "/api",
-      "destination": "/api/index"
-    },
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/index"
-    }
+    { "source": "/api", "destination": "/api/index" },
+    { "source": "/api/info", "destination": "/api/index?__r=info" },
+    { "source": "/api/dl", "destination": "/api/index?__r=dl" }
   ]
 }

@@ -4,16 +4,16 @@ use serde_json::{json, Value};
 use tower::ServiceExt;
 
 use bytes::Bytes;
-use wittens_server::cache::{parse_byte_range, MediaCache};
-use wittens_server::models::{AppConfig, MediaToken};
-use wittens_server::security::{
+use tikdl_server::cache::{InfoCache, INFO_CACHE_MAX_BYTES, INFO_CACHE_MAX_ENTRIES};
+use tikdl_server::models::{AppConfig, MediaToken};
+use tikdl_server::security::{
     is_media_host, is_page_host, is_valid_range_header, sanitize_filename_base, to_safe_media_url,
 };
-use wittens_server::tiktok::{
+use tikdl_server::tiktok::{
     extract_ssr_detail, find_live, merge_hd_qualities, normalize_ssr_item, video_qualities,
 };
-use wittens_server::token::{decode_token, encode_token};
-use wittens_server::build_router;
+use tikdl_server::token::{decode_token, encode_token};
+use tikdl_server::{build_router, build_vercel_router, restore_vercel_path};
 
 #[test]
 fn validates_allowed_hosts_and_blocks_ssrf_targets() {
@@ -325,22 +325,44 @@ fn infers_hd_resolution_from_gear_name_and_merges_hd_streams() {
 }
 
 #[test]
-fn media_cache_stores_and_slices_byte_ranges() {
-    let cache = MediaCache::new();
-    let payload = Bytes::from_static(b"0123456789");
-    cache.insert(
-        "https://v16.tiktokcdn.com/hd.mp4".to_string(),
-        payload,
-        "video/mp4".to_string(),
-        "mp4".to_string(),
-        true,
-    );
+fn info_cache_stays_within_its_limits() {
+    let cache = InfoCache::new();
+    for i in 0..INFO_CACHE_MAX_ENTRIES + 20 {
+        cache.insert(format!("k{i}"), Bytes::from_static(b"{}"));
+    }
+    let kept = (0..INFO_CACHE_MAX_ENTRIES + 20)
+        .filter(|i| cache.get(&format!("k{i}")).is_some())
+        .count();
+    assert_eq!(kept, INFO_CACHE_MAX_ENTRIES);
 
-    let hit = cache.get("https://v16.tiktokcdn.com/hd.mp4").expect("cache hit");
-    assert_eq!(hit.bytes.len(), 10);
-    assert_eq!(parse_byte_range("bytes=0-3", 10), Ok((0, 3)));
-    assert_eq!(parse_byte_range("bytes=6-", 10), Ok((6, 9)));
-    assert_eq!(parse_byte_range("bytes=-4", 10), Ok((6, 9)));
-    assert_eq!(parse_byte_range("bytes=10-12", 10), Err(()));
-    assert_eq!(parse_byte_range("bytes=-0", 10), Err(()));
+    let big = Bytes::from(vec![b'a'; INFO_CACHE_MAX_BYTES / 2]);
+    cache.insert("big1".into(), big.clone());
+    cache.insert("big2".into(), big.clone());
+    cache.insert("big3".into(), big);
+    assert!(cache.get("big1").is_none());
+    assert!(cache.get("big3").is_some());
+    cache.insert("huge".into(), Bytes::from(vec![0; INFO_CACHE_MAX_BYTES + 1]));
+    assert!(cache.get("huge").is_none());
+}
+
+#[test]
+fn multibyte_urls_do_not_panic() {
+    for raw in ["http:/\u{e9}abc", "https:/\u{e9}abc", "\u{65e5}\u{672c}\u{8a9e}\u{306e}"] {
+        assert!(to_safe_media_url(raw).is_none());
+    }
+}
+
+#[tokio::test]
+async fn vercel_rewrites_reach_the_right_endpoint() {
+    let app = build_vercel_router();
+    for (uri, status) in [
+        ("/api/index", StatusCode::NOT_FOUND),
+        ("/api", StatusCode::OK),
+        ("/api/index?__r=info&url=https%3A%2F%2Fexample.com", StatusCode::BAD_REQUEST),
+        ("/api/index?__r=dl&t=nope", StatusCode::BAD_REQUEST),
+    ] {
+        let req = restore_vercel_path(Request::builder().uri(uri).body(Body::empty()).unwrap());
+        let res = app.clone().oneshot(req).await.unwrap();
+        assert_eq!(res.status(), status, "{uri}");
+    }
 }

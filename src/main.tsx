@@ -8,4 +8,12 @@ import App from './App'
 import { applyTheme, currentTheme } from './theme'
 
 applyTheme(currentTheme())
-createRoot(document.getElementById('root')!).render(<MotionConfig reducedMotion="user"><App /></MotionConfig>)
+// let the picture that came with the page reach the screen before React starts working
+let started = false
+function start() {
+  if (started) return
+  started = true
+  createRoot(document.getElementById('root')!).render(<MotionConfig reducedMotion="user"><App /></MotionConfig>)
+}
+requestAnimationFrame(() => setTimeout(start))
+setTimeout(start, 300) // background tabs get no animation frames

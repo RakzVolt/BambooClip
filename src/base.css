@@ -17,6 +17,17 @@
   --cyan:var(--p4);--scarf:var(--p3);--bamboo:var(--p4);--gold:var(--p5);--done:var(--p3);--bad:#ffb8a8;
   --moon-a:#daf1de;--moon-b:#8eb69b;--grove:var(--p4);--fly:var(--p5);
 }
+/* the same colours for the first paint, before the app has picked a theme */
+@media (prefers-color-scheme:dark){:root:not([data-theme]){
+  color-scheme:dark;
+  --night:var(--p0);--ink:var(--p5);--mute:var(--p4);
+  --bg:var(--p0);--bg-top:var(--p1);--bg-end:#031415;
+  --panel:#0b2b26d9;--solid:var(--p1);--chip:var(--p2);--tile:var(--p2);--field:#041819;--line:#daf1de21;--shadow:#0007;
+  --cyan:var(--p4);--scarf:var(--p3);--bamboo:var(--p4);--gold:var(--p5);--done:var(--p3);--bad:#ffb8a8;
+  --moon-a:#daf1de;--moon-b:#8eb69b;--grove:var(--p4);--fly:var(--p5);
+}}
+.boot-top{height:50px}
+.boot-intro{display:grid;gap:10px;justify-items:center;margin-top:8px}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;scroll-padding-top:16px}
 html{overflow-x:clip}
@@ -72,14 +83,21 @@ button:hover .i-copy .move{animation:nudge .6s ease}
 .stage{position:relative;display:grid;justify-items:center;align-content:end;padding-top:78px}
 .pet-wrap{width:min(100%,400px);position:relative;z-index:2}
 .pet{position:relative;width:100%;aspect-ratio:1;display:grid;place-items:center}
-.pet canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:pan-y;animation:appear .6s ease both}
+.pet canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:pan-y;animation:fade .15s ease both}
 .pet canvas:active{cursor:grabbing}
-.pet img{width:80%}
+.pet img{position:absolute;inset:0;width:100%;height:100%}
+/* panda-shaped skeleton, shown until the 3D model has drawn its first frame */
+.pet-sk{position:absolute;inset:0}
+.pet-sk i{position:absolute;border-radius:50%;background:linear-gradient(100deg,var(--chip) 30%,var(--p4) 50%,var(--chip) 70%) 0/300% 100%;animation:shimmer 1.2s linear infinite}
+.pet-sk i:nth-child(1){left:22%;top:16%;width:18%;height:18%}
+.pet-sk i:nth-child(2){left:60%;top:16%;width:18%;height:18%}
+.pet-sk i:nth-child(3){left:24%;top:21%;width:52%;height:43%}
+.pet-sk i:nth-child(4){left:26%;top:56%;width:48%;height:35%}
+.pet-sk i:nth-child(5){left:16%;top:74%;width:24%;height:22%}
+.pet-sk i:nth-child(6){left:60%;top:74%;width:24%;height:22%}
+.pet.ready .pet-sk{opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s .15s}
+@keyframes fade{from{opacity:0}}
 @keyframes appear{from{opacity:0;scale:.9}}
-.paw-loader{display:flex;gap:9px}
-.paw-loader i{width:14px;height:14px;border-radius:50%;background:var(--ink);animation:bob .9s ease-in-out infinite}
-.paw-loader i:nth-child(2){animation-delay:.15s;background:var(--cyan)}
-.paw-loader i:nth-child(3){animation-delay:.3s;background:var(--scarf)}
 .hint{font-size:12.5px;color:var(--mute);position:relative;z-index:5;text-align:center;margin-top:2px}
 .moon{position:absolute;width:min(76%,330px);aspect-ratio:1;top:52px;border-radius:50%;background:radial-gradient(circle at 38% 34%,var(--moon-a),var(--moon-b));box-shadow:0 0 70px #8eb69b55,0 0 140px #23534766}
 .moon i{position:absolute;border-radius:50%;background:#23534724}

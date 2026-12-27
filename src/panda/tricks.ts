@@ -14,6 +14,8 @@ export interface Stage {
   lean: number | null
   gaze: [number, number] | null
   cross: number
+  /** Kick of each leg, and a shift of weight across the hips. */
+  kickL: number; kickR: number; sway: number
   face: (mood: Mood) => void
   /** True the first time the script passes this moment. */
   at: (second: number) => boolean
@@ -50,6 +52,7 @@ export const tricks = {
     o.arm = v(-1.95, 2.75, .55)
     if (s > 2.7) o.arm = null
     o.squash = -.075 * up
+    o.kickL = o.kickR = .35 * up
     o.headX = -.22 * up
     o.headZ = sin(s * 2.4) * .08 * up
   } },
@@ -90,6 +93,9 @@ export const tricks = {
     o.headZ = -sin(beat) * .2 * k
     o.arm = v(-1.55, 1.75 + sin(beat) * .75, 1)
     o.lean = sin(beat) * .13 * k
+    o.sway = sin(beat) * .16 * k
+    o.kickL = Math.max(0, sin(beat)) * .5 * k
+    o.kickR = Math.max(0, -sin(beat)) * .5 * k
   } },
   peekaboo: { length: 3.8, play: (s, o) => {
     if (s < 1.7) { o.face('idle'); o.arm = v(-.45, 2.45, 1.55); o.headX = .12 * step(s, 0, .5) }
@@ -127,11 +133,14 @@ export const tricks = {
     o.tilt = sin(s * 3.1) * .19 * k
     o.headZ = sin(s * 3.1) * .08 * k
     o.lean = -sin(s * 3.1) * .08 * k
+    o.sway = sin(s * 3.1) * .12 * k
+    o.kickL = o.kickR = Math.max(0, sin(s * 6.2)) * .22 * k
   } },
   thump: { length: 2.8, play: (s, o) => {
     o.face(s < 1.9 ? 'laugh' : 'happy')
     const beat = s < 1.8 ? Math.abs(sin(s * PI * 1.7)) : 0
     o.lean = -.16 * beat
+    o.kickR = .4 * beat
     o.squash = .035 * (1 - beat) * (s < 1.8 ? 1 : 0)
     o.headZ = sin(s * PI * 1.7) * .09
     if (o.at(.6) || o.at(1.2)) o.ring()
@@ -151,7 +160,7 @@ export const tricks = {
   love: { length: 2.6, play: (_, o) => o.face('love') },
   wink: { length: 1.4, play: (_, o) => o.face('wink') },
   greet: { length: 2.4, play: (_, o) => { o.face('happy'); if (o.at(.05)) o.wave() } },
-  bounce: { length: 1.8, play: (_, o) => { o.face('laugh'); if (o.at(.05) || o.at(.9)) o.hop() } },
+  bounce: { length: 1.8, play: (s, o) => { o.face('laugh'); o.kickL = o.kickR = Math.abs(sin(s * PI * 2.2)) * .45; if (o.at(.05) || o.at(.9)) o.hop() } },
 } satisfies Record<string, Trick>
 
 export type TrickName = keyof typeof tricks
