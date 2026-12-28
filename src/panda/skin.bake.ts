@@ -6,7 +6,7 @@ import { HEAD_AT, JOINT, NAMES, type BoneName } from './body'
 import { MUZZLE, NOSE, EYES, dirOf, headPoint, smooth, v3 } from './shapes'
 
 const STEP = .062
-const MIN = [-2.4, .02, -1.25] as const, MAX = [2.4, 3.72, 1.6] as const
+const MIN = [-2.4, -.76, -1.25] as const, MAX = [2.4, 3.72, 1.6] as const
 
 const WHITE = new Color('#fffaf1'), SNOW = new Color('#ffffff'), SHADE = new Color('#dde9e1'), RIDGE = new Color('#e3ece6')
 
@@ -26,9 +26,10 @@ function headField(p: Vector3) {
 function torsoField(p: Vector3) {
   const x = p.x, y = p.y - 1.02, z = p.z + .08
   const r = Math.hypot(x, y, z) || 1e-6
+  // flatter underneath, so the legs show below the belly
   const dx = x / r, dy = y / r, dz = z / r
   const a = 1.04 * (1 + .13 * Math.max(0, -dy)), c = .86 + .07 * Math.max(0, dz) * Math.max(0, -dy)
-  return r - 1 / Math.hypot(dx / a, dy, dz / c)
+  return r - 1 / Math.hypot(dx / a, dy / (dy < 0 ? .88 : 1), dz / c)
 }
 
 interface Seg { a: Vector3; b: Vector3; ra: number; rb: number }
@@ -43,7 +44,7 @@ function segField(p: Vector3, s: Seg) {
 
 const neck = seg(v3(0, 1.42, -.02), v3(0, 1.86, .08), .64, .6)
 const chains = [-1, 1].map(s => [seg(JOINT.shoulder(s), JOINT.elbow(s), .36, .29), seg(JOINT.elbow(s), JOINT.hand(s), .29, .24)])
-const legs = [-1, 1].map(s => [seg(JOINT.hip(s), JOINT.knee(s), .46, .42), seg(JOINT.knee(s), JOINT.foot(s), .42, .36)])
+const legs = [-1, 1].map(s => [seg(JOINT.hip(s), JOINT.knee(s), .46, .37), seg(JOINT.knee(s), JOINT.foot(s), .37, .31)])
 
 /** Distance to a two-bone chain; `chainAt` runs 0 to 2 from its root to its tip. */
 let chainAt = 0
@@ -138,8 +139,7 @@ function paintHead(p: Vector3) {
     if (d.dot(c) < .5) continue
     const dx = d.dot(u), dy = d.dot(w)
     const long = dx * Math.sin(tilt) + dy * Math.cos(tilt), across = dx * Math.cos(tilt) - dy * Math.sin(tilt)
-    const wobble = Math.sin(long * 46) * .012 + Math.sin(across * 61) * .01
-    dark = Math.max(dark, 1 - smooth(.93, 1.08, Math.hypot(long / .43, across / (.292 * (1 - .34 * long))) + wobble))
+    dark = Math.max(dark, 1 - smooth(.78, 1.22, Math.hypot(long / .43, across / (.292 * (1 - .34 * long)))))
   }
   const muzzle = 1 - smooth(.27, .43, d.angleTo(MUZZLE))
   tint.copy(WHITE).lerp(SHADE, smooth(-.66, -1, d.y)).lerp(SNOW, muzzle)
@@ -152,16 +152,25 @@ function paintHead(p: Vector3) {
   }
   const eye = Math.min(d.angleTo(EYES[0]!), d.angleTo(EYES[1]!))
   let len = 1 + .7 * smooth(.45, .85, Math.abs(d.x)) * smooth(.1, -.45, d.y)
-  len *= (1 - .52 * dark) * (1 - .84 * muzzle) * smooth(.19, .33, eye) * smooth(.1, .2, d.angleTo(NOSE))
+  len *= (1 - .36 * dark) * (1 - .84 * muzzle) * smooth(.21, .36, eye) * smooth(.1, .2, d.angleTo(NOSE))
   return len
 }
 /** The black saddle runs over the shoulders and all the way round the back. */
 function paintTorso(p: Vector3) {
   const band = smooth(1.3, 1.42, p.y - .1 * p.x * p.x) * (1 - smooth(1.66, 1.78, p.y))
-  tint.copy(WHITE).lerp(SHADE, smooth(.8, .1, p.y)).lerp(SNOW, smooth(.4, .75, p.z) * .7)
+  tint.copy(WHITE).lerp(SHADE, smooth(.8, .1, p.y) * .7).lerp(SNOW, smooth(.4, .75, p.z) * .7)
   ink = band
   return p.z > .6 && Math.abs(p.x) < .22 && p.y > .98 && p.y < 1.45 ? .35 : 1.05
 }
+
+/** How much of the sky a point can see: creases under the chin, the arms and the belly get less. */
+function openness(at: Vector3, n: Vector3) {
+  let hidden = 0
+  for (const [reach, weight] of [[.1, .5], [.24, .3], [.48, .2]] as const)
+    hidden += weight * Math.max(0, reach - field(ray.copy(at).addScaledVector(n, reach))) / reach
+  return 1 - Math.min(1, hidden * 1.25)
+}
+const ray = v3(), SHADOW = new Color('#7f9d96'), WHITE_LIGHT = new Color(1, 1, 1)
 
 /** Layout: two uint32 counts, then the 16-bit arrays, then the 8-bit ones. Read by unpackSkin in body.ts. */
 export function bakeSkin() {
@@ -235,6 +244,8 @@ export function bakeSkin() {
     const own = (headInk * wHead + torsoInk * (wTorso + wNeck)) / Math.max(1e-6, wHead + wNeck + wTorso)
     inks[v] = Math.max(limb, own)
     if (wHead + wNeck + wTorso < total * .02) mixed.copy(WHITE)
+    const open = openness(p, g)
+    mixed.multiply(tint.copy(SHADOW).lerp(WHITE_LIGHT, open))
     color.set([mixed.r, mixed.g, mixed.b], v * 3)
     len[v] = fur / total
     face[v] = p.z - HEAD_AT.z > .35 ? wHead / total : 0

@@ -3,7 +3,9 @@ import {
   CatmullRomCurve3, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, MeshPhongMaterial, type Object3D,
   PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three'
-import { JOINT } from './body'
+import { wardrobe, type Look } from './outfits'
+import type { View } from './view'
+import { JOINT, LIFT } from './body'
 import { Fur } from './fur'
 import { buildPanda, type Glyph } from './model'
 import { brows, eyes as eyeShapes, type Mood, moods, mouths, type MouthShape } from './moods'
@@ -23,6 +25,7 @@ export interface PandaApi {
   /** Keep looking at a point on screen (the text caret). */
   watch: (x: number, y: number) => void
   release: () => void
+  dress: (look: Look) => void
   dispose: () => void
 }
 export interface PandaOptions {
@@ -42,7 +45,7 @@ const span = (p: number, a: number, b: number) => ease(clamp((p - a) / (b - a), 
 const popOut = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2
 
 // paw targets, in the space of the panda as a whole
-const RESTING = v3(-.7, 1.25, 1.1), POCKET = v3(-1.3, .92, .72), SHOW = v3(-.92, 1.72, 1.55), LIPS = v3(-.3, 1.86, 1.42)
+const RESTING = v3(-1.3, .9, .52), POCKET = v3(-1.02, .7, .92), SHOW = v3(-.92, 1.72, 1.55), LIPS = v3(-.3, 1.86, 1.42)
 const WAVE = v3(-1.62, 2.22, .95), GRIP = v3(1.5, 1.3, .6), STICK_AT = v3(.74, 1.54, .16)
 const POSES: Partial<Record<Mood, Vector3>> = {
   think: v3(-.34, 1.82, 1.36), shy: v3(-.82, 2.02, 1.26), yawn: v3(-.14, 1.98, 1.46), tears: v3(-.62, 2.22, 1.42),
@@ -68,16 +71,14 @@ function spring(stiffness = 90, damping = 13) {
   return self
 }
 
-export function createPanda(host: HTMLElement, skin: ArrayBuffer, { still = false, framing = 'full' }: PandaOptions = {}): PandaApi {
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const small = matchMedia('(pointer: coarse)').matches || innerWidth < 700
+export function createPanda(view: View, skin: ArrayBuffer, { still = false, framing = 'full' }: PandaOptions = {}): PandaApi {
+  const { calm, small, weak, canvas, input, page } = view
   // "default" lets phones stay on their efficient GPU
-  const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'default', preserveDrawingBuffer: still })
-  let ratio = still ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, small ? 1.5 : 1.75)
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'default', preserveDrawingBuffer: still })
+  let ratio = still ? Math.min(view.dpr, 2) : Math.min(view.dpr, weak ? 1.15 : small ? 1.4 : 1.6)
   renderer.setPixelRatio(ratio)
   // reading back the compile log makes the page wait for the GPU
   renderer.debug.checkShaderErrors = false
-  host.append(renderer.domElement)
 
   const scene = new Scene()
   scene.add(new HemisphereLight('#eefaf0', '#2c5a4a', 1.6))
@@ -90,23 +91,24 @@ export function createPanda(host: HTMLElement, skin: ArrayBuffer, { still = fals
   lamp('#a5e8c0', 1.5, -5, 2, -1.5)
   lamp('#e4f7d8', 1.1, 5, 1, -1.5)
 
-  const fur = new Fur(still ? 48 : small ? 18 : 28)
+  const fur = new Fur(still ? 48 : weak ? 14 : small ? 16 : 26)
   const rig = buildPanda(fur, skin)
   scene.add(rig.root)
+  const closet = wardrobe({ ...rig, eyes: rig.eyes.map(e => e.root.position) })
 
-  const floor = new Mesh(new PlaneGeometry(4.8, 2.4), new MeshBasicMaterial({ map: shadow(), transparent: true, depthWrite: false }))
+  const floor = new Mesh(new PlaneGeometry(4, 1.7), new MeshBasicMaterial({ map: shadow(), transparent: true, depthWrite: false }))
   floor.rotation.x = -Math.PI / 2
-  floor.position.set(.1, .03, .3)
+  floor.position.set(.12, .03, .08)
   scene.add(floor)
 
   if (framing === 'head') floor.visible = rig.stick.visible = false
 
   const camera = new PerspectiveCamera(24, 1, .1, 60)
   const resize = () => {
-    const w = host.clientWidth || 1, h = host.clientHeight || 1
+    const w = view.rect.width || 1, h = view.rect.height || 1
     renderer.setSize(w, h, false)
     camera.aspect = w / h
-    const [cx, cy, width, height] = framing === 'head' ? [0, 2.5, 2.85, 2.55] : [.16, 2.06, 4.5, 4.45]
+    const [cx, cy, width, height] = framing === 'head' ? [0, 2.5 + LIFT, 2.85, 2.55] : [.16, 2.15 + LIFT / 2, 4.5, 4.7 + LIFT]
     const tan = Math.tan(camera.fov * Math.PI / 360)
     const distance = Math.max(height / 2 / tan, width / 2 / tan / camera.aspect) + .9
     camera.position.set(cx, cy + distance * .055, distance)
@@ -167,7 +169,7 @@ export function createPanda(host: HTMLElement, skin: ArrayBuffer, { still = fals
   }
 
   // ---- state
-  let mood: Mood = 'idle', moodTimer = 0, lastAction = performance.now(), held = false, clock = 0
+  let mood: Mood = 'idle', moodTimer: ReturnType<typeof setTimeout> | undefined, lastAction = performance.now(), held = false, clock = 0
   let mouthNow: MouthShape = mouths.smile, mouthFrom: MouthShape = mouths.smile, mouthTo: MouthShape = mouths.smile, mouthT = 1
   const look = new Vector2(), lookTarget = new Vector2()
   let blinkAt = 2.5, spin = 0, spinSpeed = 0, turnedAt = 0, dragging = false
@@ -286,7 +288,7 @@ export function createPanda(host: HTMLElement, skin: ArrayBuffer, { still = fals
     apply()
     clearTimeout(moodTimer)
     if (next === 'cry') nextDrop = 0
-    if (next !== 'idle' && next !== 'sleep') moodTimer = window.setTimeout(() => feel('idle'), ms)
+    if (next !== 'idle' && next !== 'sleep') moodTimer = setTimeout(() => feel('idle'), ms)
   }
 
   // ---- arms: shoulder and elbow are solved so the paw lands on its target
@@ -378,6 +380,9 @@ export function createPanda(host: HTMLElement, skin: ArrayBuffer, { still = fals
 
     // glasses travel with the paw, then stay on the face
     rig.shades.visible = wear > .23
+    // the panda takes off what it has on its nose before trying on the other pair
+    for (const pair of closet.parts('glasses')) pair.visible = !rig.shades.visible
+    closet.tick(still ? 0 : t)
     if (rig.shades.visible) {
       rig.root.updateMatrixWorld()
       rig.skull.worldToLocal(rig.paw.getWorldPosition(hand))
@@ -468,10 +473,10 @@ export function createPanda(host: HTMLElement, skin: ArrayBuffer, { still = fals
     const kick = (i: number) => kicking ? Math.max(0, Math.sin(t * kicking + i * Math.PI)) * (mood === 'music' ? .28 : .2) : 0
     ;([['legL', 'footL', sp.kickL, stage.kickL], ['legR', 'footR', sp.kickR, stage.kickR]] as const).forEach(([leg, foot, spr, asked], i) => {
       const up = set(spr, asked + kick(i))
-      b[leg].rotation.set(-up * .7, up * (i ? .12 : -.12), sway * .2)
+      b[leg].rotation.set(-up * .42, up * (i ? .12 : -.12), sway * .2)
       // now and then the toes curl by themselves
       const wiggle = Math.max(0, Math.sin(t * .9 + i * 2.1) - .82) * Math.sin(t * 15) * 1.1
-      b[foot].rotation.set(-up * .45 + wiggle * .18, 0, spr.speed * .02 * (i ? 1 : -1))
+      b[foot].rotation.set(up * .22 + wiggle * .1, 0, spr.speed * .02 * (i ? 1 : -1))
     })
 
     rig.tail.rotation.y = set(sp.tail, Math.sin(t * (mood === 'happy' || mood === 'love' ? 11 : 2.6)) * .35)
@@ -548,7 +553,7 @@ export function createPanda(host: HTMLElement, skin: ArrayBuffer, { still = fals
     }
     if (sob >= 0) squash += Math.sin(sob * Math.PI * 4) * .025
     squash += stage.squash
-    rig.root.position.y = y + stage.lift
+    rig.root.position.y = y + stage.lift + LIFT * (1 - squash)
     rig.root.scale.set(1 + squash * .7, 1 - squash, 1 + squash * .7)
     rig.root.rotation.z = stage.tilt
 
@@ -582,28 +587,35 @@ export function createPanda(host: HTMLElement, skin: ArrayBuffer, { still = fals
     trick,
     watch: (x, y) => { endTrick(); if (mood !== 'idle' && !held) feel('idle'); held = true; gaze(x, y); lastAction = performance.now() },
     release: () => { held = false; lookTarget.set(0, 0) },
+    dress: look => {
+      closet.wear(look)
+      rig.tuft.visible = !look.hat || look.hat === 'bow'
+      rig.scarf.visible = look.neck === 'scarf'
+      for (const paw of rig.paws) paw.visible = !look.feet
+      play('jump')
+    },
     dispose: () => {},
   }
   function gaze(px: number, py: number) {
-    const b = renderer.domElement.getBoundingClientRect()
+    const b = view.rect
     lookTarget.set(clamp((px - b.x - b.width / 2) / 300), clamp((py - b.y - b.height * .42) / 300))
   }
 
   if (still) {
     frame(.016)
-    api.dispose = () => { renderer.dispose(); renderer.domElement.remove() }
+    api.dispose = () => renderer.dispose()
     return api
   }
 
   // ---- input
-  const canvas = renderer.domElement
+  const listen = (on: EventTarget, type: string, fn: (e: PointerEvent & { at: number }) => void, o: AddEventListenerOptions) => on.addEventListener(type, fn as EventListener, o)
   const stop = new AbortController()
   const { signal } = stop
   const ray = new Raycaster(), pointer = new Vector2()
   let down: { x: number; y: number; at: number; spin: number; lastX: number; moved: number } | null = null, taps: number[] = [], mode = 0
 
   const partAt = (e: PointerEvent) => {
-    const b = canvas.getBoundingClientRect()
+    const b = view.rect
     pointer.set((e.clientX - b.x) / b.width * 2 - 1, -((e.clientY - b.y) / b.height) * 2 + 1)
     ray.setFromCamera(pointer, camera)
     const hit = ray.intersectObject(rig.root, true).find(h => h.object.visible && 'isMesh' in h.object)
@@ -629,53 +641,53 @@ export function createPanda(host: HTMLElement, skin: ArrayBuffer, { still = fals
       play('jump')
     }
   }
-  canvas.addEventListener('pointerdown', e => {
-    const now = performance.now()
+  listen(input, 'pointerdown', e => {
+    const now = e.at
     down = { x: e.clientX, y: e.clientY, at: now, spin, lastX: e.clientX, moved: now }
     spinSpeed = 0
-    canvas.setPointerCapture(e.pointerId)
   }, { signal })
-  canvas.addEventListener('pointermove', e => {
+  listen(input, 'pointermove', e => {
     if (!down || Math.abs(e.clientX - down.x) < 8 && !dragging) return
     dragging = true
-    const now = performance.now()
+    const now = e.at
     spinSpeed = clamp((e.clientX - down.lastX) * .012 / Math.max(.016, (now - down.moved) / 1000), -9, 9)
     down.lastX = e.clientX
-    down.moved = turnedAt = now
+    down.moved = now
+    turnedAt = performance.now()
     spin = down.spin + (e.clientX - down.x) * .012
   }, { signal })
-  canvas.addEventListener('pointerup', e => {
-    if (down && !dragging && performance.now() - down.at < 600) tap(e)
+  listen(input, 'pointerup', e => {
+    if (down && !dragging && e.at - down.at < 600) tap(e)
     // a finger that stopped before lifting should not fling him
-    if (down && performance.now() - down.moved > 90) spinSpeed = 0
+    if (down && e.at - down.moved > 90) spinSpeed = 0
     down = null; dragging = false
   }, { signal })
-  canvas.addEventListener('pointercancel', () => { down = null; dragging = false; spinSpeed = 0 }, { signal })
+  listen(input, 'pointercancel', () => { down = null; dragging = false; spinSpeed = 0 }, { signal })
 
   const wake = () => {
     lastAction = performance.now()
     if (mood === 'sleep' && !playing) { feel('wow', 900); play('jump') }
   }
-  for (const type of ['pointerdown', 'keydown', 'scroll'] as const) addEventListener(type, wake, { passive: true, signal })
-  addEventListener('pointermove', e => { if (!held) gaze(e.clientX, e.clientY); wake() }, { passive: true, signal })
+  for (const type of ['pointerdown', 'keydown', 'scroll']) page.addEventListener(type, wake, { signal })
+  listen(page, 'pointermove', e => { if (!held) gaze(e.clientX, e.clientY); wake() }, { signal })
 
   const idle = setInterval(() => {
-    if (document.hidden || held || calm || dragging || playing || mood !== 'idle') return
+    if (view.hidden || held || calm || dragging || playing || mood !== 'idle') return
     if (performance.now() - lastAction > 90000) feel('sleep')
     else if (clock > nextTrick) trick()
   }, 500)
   const sobbing = setInterval(() => { if (mood === 'cry') play('sob') }, 800)
 
   // ---- loop: paused off screen, capped so the phone stays cool, lighter on slow devices
-  let raf = 0, previous = performance.now(), visible = true, late = 0, frames = 0
+  let raf = 0, previous = performance.now(), late = 0, frames = 0
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick)
     const lively = dragging || playing || Math.abs(spinSpeed) > .2 || now - lastAction < 2000 || since < 1
-    const fps = mood === 'sleep' ? 20 : lively ? (small ? 45 : 60) : 30
+    const fps = mood === 'sleep' ? 15 : lively ? (weak ? 30 : small ? 45 : 60) : 24
     const gap = now - previous
     if (gap < 1000 / fps - 5) return
     previous = now
-    if (!visible) return
+    if (!view.visible || view.hidden) return
     frame(Math.min(gap / 1000, .07))
     if (gap > 1600 / fps) late++
     if (++frames === 90) {
@@ -697,12 +709,9 @@ export function createPanda(host: HTMLElement, skin: ArrayBuffer, { still = fals
     frame(0)
     raf = requestAnimationFrame(tick)
   })
-  const seen = new IntersectionObserver(([entry]) => { visible = entry!.isIntersecting })
-  seen.observe(host)
-  const sized = new ResizeObserver(resize)
-  sized.observe(host)
+  input.addEventListener('resize', resize, { signal })
 
-  const hello = window.setTimeout(() => { play('wave'); feel('happy', 1900) }, 700)
+  const hello = setTimeout(() => { play('wave'); feel('happy', 1900) }, 700)
 
   api.dispose = () => {
     stop.abort()
@@ -711,11 +720,8 @@ export function createPanda(host: HTMLElement, skin: ArrayBuffer, { still = fals
     clearInterval(sobbing)
     clearTimeout(moodTimer)
     clearTimeout(hello)
-    seen.disconnect()
-    sized.disconnect()
     scene.traverse(o => { if (o instanceof Mesh) o.geometry.dispose() })
     renderer.dispose()
-    canvas.remove()
   }
   return api
 }

@@ -1,7 +1,8 @@
 export type Theme = 'light' | 'dark'
 
 const KEY = 'tikdl-theme'
-const system = matchMedia('(prefers-color-scheme: dark)')
+// the build also renders the page without a browser
+const system = typeof matchMedia === 'undefined' ? { matches: false, addEventListener() {}, removeEventListener() {} } : matchMedia('(prefers-color-scheme: dark)')
 
 function saved(): Theme | null {
   try {

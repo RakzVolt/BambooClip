@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/bake.mjs && vite",
-    "build": "node scripts/bake.mjs && tsc && vite build",
+    "thumbs": "python3 scripts/thumbs/shoot.py",
+    "build": "node scripts/bake.mjs && tsc && vite build && vite build --ssr src/prerender.tsx --outDir .prerender --logLevel warn && node scripts/prerender.mjs",
     "typecheck": "node scripts/bake.mjs && tsc"
   },
   "dependencies": {

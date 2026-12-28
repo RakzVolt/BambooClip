@@ -2,7 +2,8 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
 
 function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
-  const canvas = document.createElement('canvas')
+  // a worker has no document, but it can still paint off screen
+  const canvas = typeof document === 'undefined' ? new OffscreenCanvas(w, h) as unknown as HTMLCanvasElement : document.createElement('canvas')
   canvas.width = w
   canvas.height = h
   draw(canvas.getContext('2d')!)

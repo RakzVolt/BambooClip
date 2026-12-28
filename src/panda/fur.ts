@@ -72,39 +72,47 @@ float hash(vec3 p) {
 }
 
 void main() {
-  vec3 g = vRoot * uDensity;
+  // the strand lattice is tipped over, so it never lines up into rows of squares on screen
+  mat3 tip = mat3(0.80, 0.36, -0.48, -0.60, 0.48, -0.64, 0.0, 0.80, 0.60);
+  vec3 g = tip * vRoot * uDensity;
   vec3 cell = floor(g);
   float h = hash(cell);
   if (vT > 0.0) {
-    float height = 0.5 + 0.5 * h;
+    float lock = hash(floor(vRoot * 13.0) + 3.0);
+    float height = 0.44 + 0.36 * h + 0.2 * lock;
     if (vLen < 0.03 || vT > height) discard;
     vec3 jitter = vec3(hash(cell + 7.0), hash(cell + 13.0), hash(cell + 29.0)) - 0.5;
     vec3 f = fract(g) - 0.5 - jitter * 0.45;
-    f -= vObjNormal * dot(f, vObjNormal);
-    if (length(f) > 0.74 * (1.0 - vT / height) + 0.13) discard;
+    vec3 along = tip * vObjNormal;
+    f -= along * dot(f, along);
+    if (length(f) > 0.8 * (1.0 - vT / height) + 0.11) discard;
   }
 
   vec3 N = normalize(vNormal);
   vec3 V = normalize(vView);
   vec3 key = normalize(vec3(0.35, 0.65, 0.75));
   float wrap = clamp((dot(N, key) + 0.5) / 1.5, 0.0, 1.0);
-  vec3 sky = vec3(0.50, 0.54, 0.52), ground = vec3(0.25, 0.31, 0.28);
-  vec3 light = mix(ground, sky, N.y * 0.5 + 0.5) + vec3(0.66, 0.61, 0.52) * wrap;
-  float ao = mix(0.68, 1.05, vT);
+  vec3 sky = vec3(0.40, 0.47, 0.49), ground = vec3(0.15, 0.22, 0.21);
+  vec3 light = mix(ground, sky, N.y * 0.5 + 0.5) + vec3(0.70, 0.62, 0.49) * wrap * wrap * (1.5 - 0.5 * wrap);
+  float ao = mix(0.66, 1.09, sqrt(vT));
   // black or white per hair, never a grey smear; the white next to it sits in a soft shadow
   float black = step(0.5, vInk + (hash(cell + 41.0) - 0.5) * 0.2);
   vec3 coat = mix(vTint * (1.0 - 0.22 * smoothstep(0.05, 0.5, vInk)), vec3(0.0082, 0.012, 0.0108), black);
-  vec3 color = coat * (0.9 + 0.2 * hash(cell + 3.0)) * light * ao * (1.0 - min(vShade, 0.36));
+  // strand to strand differences show at the tips, not as squares on the skin underneath
+  float grain = mix(1.0, 0.9 + 0.2 * hash(cell + 3.0), smoothstep(0.0, 0.3, vT));
+  vec3 color = coat * grain * light * ao * (1.0 - min(vShade, 0.36));
 
   float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.4);
   vec3 mint = vec3(0.27, 0.54, 0.35), pale = vec3(0.50, 0.68, 0.53);
   vec3 rim = mint * clamp(dot(N, normalize(vec3(-1.0, 0.25, -0.1))), 0.0, 1.0)
            + pale * clamp(dot(N, normalize(vec3(1.0, 0.0, -0.1))), 0.0, 1.0);
-  color += rim * fresnel * (0.25 + 0.6 * vT);
+  color += rim * fresnel * (0.3 + 0.9 * vT);
 
   // a soft sheen on the tips, strongest where the moonlight grazes them
   float sheen = pow(clamp(dot(N, normalize(key + V)), 0.0, 1.0), 14.0);
   color += vec3(0.07, 0.08, 0.074) * sheen * vT;
+  // black fur catches a cool shine, so arms and legs keep their round shape
+  color += black * vec3(0.016, 0.027, 0.026) * vT * (pow(clamp(dot(N, normalize(key + V)), 0.0, 1.0), 4.0) + 0.6 * fresnel);
 
   gl_FragColor = vec4(color, 1.0);
   #include <colorspace_fragment>
@@ -121,7 +129,7 @@ export class Fur {
       vertexShader,
       fragmentShader,
       uniforms: {
-        uLayers: { value: layers }, uLength: { value: .105 }, uTime: { value: 0 }, uDensity: { value: 44 },
+        uLayers: { value: layers }, uLength: { value: .105 }, uTime: { value: 0 }, uDensity: { value: 50 },
         uBreath: { value: 0 }, uRidge: { value: .03 }, uBrowL: { value: new Vector2() }, uBrowR: { value: new Vector2() },
       },
     })

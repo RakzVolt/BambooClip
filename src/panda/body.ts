@@ -4,11 +4,13 @@ import { Bone, BufferAttribute, BufferGeometry, Skeleton, type Vector3 } from 't
 import { v3 } from './shapes'
 
 export const HEAD_AT = v3(0, 2.48, .1)
+/** How far the standing panda is raised so that its soles meet the floor. */
+export const LIFT = .76
 /** Bind positions. Sides are -1 (viewer's left, the free arm) and 1 (the bamboo arm). */
 export const JOINT = {
   hips: v3(0, .6, -.08), spine: v3(0, 1.0, -.08), chest: v3(0, 1.32, -.02), neck: v3(0, 1.6, .06), head: v3(0, 1.76, .1),
   shoulder: (s: number) => v3(s * .68, 1.52, .12), elbow: (s: number) => v3(s * 1.34, 1.43, .2), hand: (s: number) => v3(s * 2.0, 1.36, .28),
-  hip: (s: number) => v3(s * .5, .66, -.05), knee: (s: number) => v3(s * .84, .54, .42), foot: (s: number) => v3(s * .99, .5, .82),
+  hip: (s: number) => v3(s * .46, .6, -.06), knee: (s: number) => v3(s * .54, .05, .02), foot: (s: number) => v3(s * .58, -.46, .06),
 }
 
 /** Names of the bones, in skinning order. */

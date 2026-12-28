@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { AnimatePresence, motion, useScroll, useSpring, useTransform, type Variants } from 'motion/react'
 import PandaStage from './panda/PandaStage'
+import { LOOK_KEY, savedLook } from './panda/client'
+import { FIRST_LOOK, type Look } from './panda/outfit-names'
+import Wardrobe from './Wardrobe'
 import type { PandaApi } from './panda/engine'
 import type { Mood } from './panda/moods'
 import type { ApiFailure, Info } from './types'
@@ -29,7 +32,8 @@ const faq: [string, string][] = [
 
 // The panda's speech bubble, typed out as its state changes.
 function Bubble({ text, tone }: { text: string; tone: string }) {
-  return <motion.div className={`bubble ${tone}`} key={text} initial={{ scale: .6, opacity: 0, y: 10 }} animate={{ scale: 1, opacity: 1, y: 0 }} transition={{ type: 'spring', bounce: .55 }}>
+  const first = useRef(text)
+  return <motion.div className={`bubble ${tone}`} key={text} initial={text === first.current ? false : { scale: .6, opacity: 0, y: 10 }} animate={{ scale: 1, opacity: 1, y: 0 }} transition={{ type: 'spring', bounce: .55 }}>
     <span aria-live="polite">{text}</span>
   </motion.div>
 }
@@ -49,6 +53,19 @@ export default function App() {
   const pet = useRef<PandaApi | null>(null), input = useRef<HTMLInputElement>(null), timers = useRef<Record<string, number>>({})
   const { scrollYProgress, scrollY } = useScroll(), bar = useSpring(scrollYProgress), moonY = useTransform(scrollY, [0, 600], [0, 90])
   const hasResult = !!data
+  const [look, setLook] = useState<Look>(FIRST_LOOK), [closet, setCloset] = useState(false)
+  useEffect(() => setLook(savedLook()), [])
+  const wear = (next: Look) => {
+    setLook(next)
+    pet.current?.dress(next)
+    pet.current?.feel('happy', 1600)
+    try { localStorage.setItem(LOOK_KEY, JSON.stringify(next)) } catch { /* private mode */ }
+  }
+  const openCloset = () => {
+    setCloset(true)
+    // bring the panda to where it can be seen next to the panel
+    requestAnimationFrame(() => document.querySelector('.pet-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
 
   useEffect(() => {
     // one pointer listener feeds the hover spotlight on every .spot element
@@ -97,8 +114,8 @@ export default function App() {
     if (await copyText(url)) { feel('wink', 1400); flash('copy'); note('Link copied') } else note('Copy failed. Select the text and copy it.', 'close')
   }
 
-  const menu: { icon: IconName; label: string }[] = [{ icon: 'paw', label: 'Change expression' }, { icon: 'music', label: 'Do a trick' }, { icon: 'bolt', label: 'How to download' }, { icon: 'trash', label: 'Clear the link' }]
-  const act = (n: number) => [() => pet.current?.cycle(), () => pet.current?.trick(), () => document.getElementById('how')?.scrollIntoView({ behavior: 'smooth' }), () => { clear(); note('Cleared', 'trash') }][n]?.()
+  const menu: { icon: IconName; label: string }[] = [{ icon: 'shirt', label: 'Wardrobe' }, { icon: 'paw', label: 'Change expression' }, { icon: 'music', label: 'Do a trick' }, { icon: 'bolt', label: 'How to download' }, { icon: 'trash', label: 'Clear the link' }]
+  const act = (n: number) => [openCloset, () => pet.current?.cycle(), () => pet.current?.trick(), () => document.getElementById('how')?.scrollIntoView({ behavior: 'smooth' }), () => { clear(); note('Cleared', 'trash') }][n]?.()
 
   const say = msg ? msg : busy ? 'Hold on, I’m reading that link…' : hasResult ? 'Got it! Pick a format below.' : url ? 'Looks good. Tap Download.' : 'Hi! Drop a TikTok link in my box.'
 
@@ -113,9 +130,9 @@ export default function App() {
 
       <div className="hero">
         <div className="stage">
-          <motion.div className="moon" style={{ y: moonY }} initial={{ scale: .85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: .3, ease: [.16, 1, .3, 1] }}><i /><i /><i /></motion.div>
+          <motion.div className="moon" style={{ y: moonY }} initial={false}><i /><i /><i /></motion.div>
           <div className="orbit" aria-hidden="true">
-            {([['hd', 'HD'], ['photo', 'Photo'], ['music', 'MP3']] as const).map(([i, l], n) => <motion.span key={l} className={`chip c${n}`} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: n * .04, type: 'spring', bounce: .6 }}><span><Icon name={i} />{l}</span></motion.span>)}
+            {([['hd', 'HD'], ['photo', 'Photo'], ['music', 'MP3']] as const).map(([i, l], n) => <motion.span key={l} className={`chip c${n}`} initial={false}><span><Icon name={i} />{l}</span></motion.span>)}
           </div>
           <Bubble text={say} tone={msg ? 'bad' : hasResult ? 'good' : ''} />
           {/* no entrance animation here: the panda is on screen with the very first paint */}
@@ -201,6 +218,7 @@ export default function App() {
           <button type="button" onClick={() => { scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => pet.current?.wave(), 600) }}>Back to the top</button>
         </div>
       </footer>
+      <Wardrobe open={closet} look={look} onWear={wear} onClose={() => setCloset(false)} />
     </main>
 
     <div className="toasts" aria-live="polite">

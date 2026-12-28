@@ -22,6 +22,7 @@ const icons = {
   play: ['M8 5l11 7-11 7z', '', 'M8 5l11 7-11 7z'], pause: ['', '', 'M8.500 5v14M15.500 5v14'],
   left: ['', '', 'M15 5l-7 7 7 7'], right: ['', '', 'M9 5l7 7-7 7'],
   loop: ['', '', 'M17 3l4 4-4 4M3 11V9a2 2 0 0 1 2-2h16M7 21l-4-4 4-4M21 13v2a2 2 0 0 1-2 2H3'],
+  shirt: ['M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 3 0 0 1-8 0z', 'M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 3 0 0 1-8 0z', 'M10 13h4'],
   bolt: ['M13 2 4 14h7l-1 8 10-13h-7z', '', 'M13 2 4 14h7l-1 8 10-13h-7z'],
   paw: ['M12 11.500c3 0 5.500 3.200 5.500 6 0 2-1.600 2.800-3.200 2.200-1.500-.600-3.100-.600-4.600 0-1.600.600-3.200-.200-3.200-2.200 0-2.800 2.500-6 5.500-6z', 'M12 11.500c3 0 5.500 3.200 5.500 6 0 2-1.600 2.800-3.200 2.200-1.500-.600-3.100-.600-4.600 0-1.600.600-3.200-.200-3.200-2.200 0-2.800 2.500-6 5.500-6z', 'M5 9.500v1M9 4.500v1.500M15 4.500v1.500M19 9.500v1'],
   trash: ['M6.500 8h11l-.800 11a2 2 0 0 1-2 2H9.300a2 2 0 0 1-2-2z', 'M6.500 8l.800 11a2 2 0 0 0 2 2h5.400a2 2 0 0 0 2-2l.800-11M10 11v6M14 11v6', 'M4 6h16M9 6V4.500A1.500 1.500 0 0 1 10.500 3h3A1.500 1.500 0 0 1 15 4.500V6'],
@@ -64,7 +65,7 @@ export function Dropdown({ items, onPick, label }: { items: { icon: IconName; la
 export function Letters({ text, delay = 0 }: { text: string; delay?: number }) {
   let n = 0
   return <span aria-label={text} role="text">{text.split(' ').map((word, w) => <span key={w} aria-hidden="true">{w > 0 && ' '}<span className="word">{[...word].map((c, k) =>
-    <motion.span key={k} className="ch" initial={{ opacity: 0, y: '.7em', rotateX: -90, filter: 'blur(8px)' }} animate={{ opacity: 1, y: 0, rotateX: 0, filter: 'blur(0px)' }}
+    <motion.span key={k} className="ch" initial={false} animate={{ opacity: 1, y: 0, rotateX: 0, filter: 'blur(0px)' }}
       transition={{ type: 'spring', stiffness: 260, damping: 18, delay: delay + n++ * .012 }}><b>{c}</b></motion.span>)}</span></span>)}</span>
 }
 
