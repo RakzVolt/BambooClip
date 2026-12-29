@@ -64,7 +64,7 @@ export function buildPanda(fur: Fur, packed: ArrayBuffer): Rig {
   const furry = (parent: Object3D, geometry: BufferGeometry, paint: Painter, x = 0, y = 0, z = 0) => add(parent, fur.grow(geometry, paint), x, y, z)
 
   /** Pads and toe beans laid on the front of a paw that is an ellipsoid (a, b, c). */
-  const dressPaw = (parent: Object3D, a: number, b: number, c: number, toes: number, spread: number, up: 1 | -1, scale = 1) => {
+  const dressPaw = (parent: Object3D, a: number, b: number, c: number, toes: number, spread: number, up: 1 | -1, scale = 1, fingers = false) => {
     const front = (x: number, y: number) => c * Math.sqrt(Math.max(.06, 1 - (x / a) ** 2 - (y / b) ** 2)) + .03
     const py = -up * b * .2
     const main = add(parent, new Mesh(blob(d => v3(d.x * a * .5 * (1 + .12 * d.y * up), d.y * b * .37 - up * .035 * Math.exp(-((d.x / .28) ** 2)) * Math.max(0, -d.y * up), d.z * .075), 40, 28), pad), 0, py, front(0, py) - .012)
@@ -72,6 +72,10 @@ export function buildPanda(fur: Fur, packed: ArrayBuffer): Rig {
     for (let i = 0; i < toes; i++) {
       const angle = (i / (toes - 1) - .5) * spread
       const x = Math.sin(angle) * a * .66, y = up * Math.cos(angle) * b * .6
+      if (fingers) {
+        // each bean sits on a finger of its own that reaches past the palm
+        furry(parent, ball(.092, .14, .12, 24, 18), plain(BLACK, .35), x * 1.34, y * 1.34, .02).rotation.z = -angle * up
+      }
       const bean = add(parent, new Mesh(ball(.064 * scale, .08 * scale, .055 * scale, 20, 16), pad), x, y, front(x, y) - .012)
       bean.rotation.set(-y * .9, x * .9, -angle * up)
     }
@@ -311,8 +315,8 @@ export function buildPanda(fur: Fur, packed: ArrayBuffer): Rig {
   // ---- the free paw, on the end of the skinned arm
   const paw = part('paw', bones.handL)
   paw.rotation.set(-.12, -.1, .45)
-  furry(paw, ball(.33, .33, .25, 40, 30), pawFur(.33, .33))
-  dressPaw(paw, .33, .33, .25, 4, 2.0, -1, .94)
+  furry(paw, ball(.31, .31, .24, 40, 30), pawFur(.31, .31))
+  dressPaw(paw, .31, .31, .24, 4, 2.2, -1, .9, true)
 
   // ---- bamboo, and the paw that grips it
   const stick = add(root, new Group(), .74, 1.54, .16)
@@ -361,12 +365,23 @@ export function buildPanda(fur: Fur, packed: ArrayBuffer): Rig {
 
   const grip = add(held, new Group())
   const holding = part('paw', grip)
-  furry(holding, ball(.25, .32, .24), plain(BLACK, .9), 1.5, 1.3, .6)
-  for (const y of [1.51, 1.31, 1.11]) {
-    const cx = 1.68 + y * .035, R = .185
-    const at = (a: number, lift = 0) => v3(cx + Math.cos(a) * R, y + lift, .62 + Math.sin(a) * R)
-    furry(holding, limb([at(Math.PI, .01), at(2.3), at(1.5), at(.75, -.01), at(.2, -.02)], t => .098 - .02 * t, 20, 20), plain(BLACK, .38))
+  // the palm lies against the near side of the stalk, pink side to the front
+  furry(holding, ball(.22, .31, .2), plain(BLACK, .45), 1.47, 1.3, .6)
+  add(holding, new Mesh(ball(.11, .18, .07, 28, 20), pad), 1.41, 1.27, .855).rotation.z = .08
+  const round = (y: number, a: number, R: number, lift = 0) => v3(1.68 + y * .035 + Math.cos(a) * R, y + lift, .62 + Math.sin(a) * R)
+  const bean = (at: Vector3, a: number, r: number) => {
+    const b = add(holding, new Mesh(ball(r, r * .82, r * .55, 18, 14), pad), at.x, at.y, at.z)
+    b.rotation.y = Math.PI / 2 - a
   }
+  // four fingers close round the stalk, apart enough to count, each ending in its own pink pad
+  for (const [i, y] of [1.49, 1.353, 1.216, 1.08].entries()) {
+    const end = .3 + i * .03
+    furry(holding, limb([round(y, 2.85, .2, .012), round(y, 2.15, .19), round(y, 1.45, .188), round(y, .85, .182, -.008), round(y, end, .172, -.012)], t => .066 - .008 * t, 18, 20), plain(BLACK, .16))
+    bean(round(y, end + .2, .228, -.012), end + .2, .046)
+  }
+  // and the thumb closes over them from the top
+  furry(holding, limb([v3(1.43, 1.55, .66), v3(1.55, 1.66, .8), v3(1.71, 1.65, .84), v3(1.84, 1.6, .74)], t => .082 - .016 * t, 18, 20), plain(BLACK, .16))
+  bean(v3(1.79, 1.622, .84), 1.1, .05)
 
   // a young shoot to nibble, shown only while eating
   const snack = add(root, new Group())

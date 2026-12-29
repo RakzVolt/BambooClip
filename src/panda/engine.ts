@@ -4,6 +4,7 @@ import {
   PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { wardrobe, type Look } from './outfits'
+import { SLOTS, type Slot } from './outfit-names'
 import type { View } from './view'
 import { JOINT, LIFT } from './body'
 import { Fur } from './fur'
@@ -111,8 +112,14 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
     camera.position.set(aim.x, aim.y + d * .055 + camLift * .4, d)
     camera.lookAt(aim.x, aim.y + camLift * .62, 0)
   }
+  let sizedAs = ''
   const resize = () => {
     const w = view.rect.width || 1, h = view.rect.height || 1
+    // setting a canvas size wipes the picture and rebuilds its buffers, even to the same value,
+    // and this runs on every scroll: only do it when something really changed
+    const key = `${w}x${h}@${ratio}`
+    if (key === sizedAs) return
+    sizedAs = key
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     const [cx, cy, width, height] = framing === 'head' ? [0, 2.5 + LIFT, 2.85, 2.55] : [.16, 2.15 + LIFT / 2, 4.5, 4.7 + LIFT]
@@ -181,6 +188,9 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
   const look = new Vector2(), lookTarget = new Vector2()
   // turning round by himself to show off something on his back
   let showUntil = 0, onBack: string | undefined, dressed = false
+  let before_: Look = {}, putAt = -9, putSlot: Slot | null = null
+  const sizes = new WeakMap<Object3D, Vector3>()
+  const REACH: Partial<Record<Slot, Vector3>> = { hat: v3(-1.12, 2.85, .8), neck: v3(-.6, 1.72, 1.22) }
   let blinkAt = 2.5, spin = 0, spinSpeed = 0, turnedAt = 0, dragging = false
   let since = 0, wear = 0, raise = 0, lean = 0, chewing = false, nextHeart = 0
   const armAt = RESTING.clone(), armTo = v3(), target = v3(), hand = v3(), rest = v3()
@@ -400,6 +410,9 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
       if (mood === 'music') armTo.y += .25 + Math.sin(t * 10) * .22
     }
     if (stage.arm && !busy) armTo.copy(stage.arm)
+    // a paw goes up to set a hat straight, or to the collar
+    const put = clock - putAt
+    if (putSlot && REACH[putSlot] && put > .12 && put < .95 && !busy) armTo.copy(REACH[putSlot]!)
     if ((body.held || airborne) && !busy) { armTo.copy(POSES.wow!); armTo.y += Math.sin(t * 11) * .12 + clamp(-body.vy * .12, -.3, .35) }
     if (still || busy) armAt.copy(armTo)
     else armAt.set(sp.armX.to(armTo.x, dt), sp.armY.to(armTo.y, dt), sp.armZ.to(armTo.z, dt))
@@ -640,6 +653,19 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
     rig.root.rotation.y = spin + look.x * .05
     act(dt, t)
 
+    // the new piece springs into place
+    if (putSlot) {
+      const put = clock - putAt, p = clamp(put / .7, 0, 1)
+      const k = p < 1 ? 1 - Math.exp(-6 * p) * Math.cos(p * 11) : 1
+      for (const o of closet.parts(putSlot)) {
+        if ('isSkinnedMesh' in o || o.getObjectByProperty('isSkinnedMesh', true)) continue
+        let size = sizes.get(o)
+        if (!size) sizes.set(o, size = o.scale.clone())
+        o.scale.copy(size).multiplyScalar(Math.max(.01, k))
+      }
+      if (put > 1.3) putSlot = null
+    }
+
     cry(clock, dt)
     renderer.render(scene, camera)
   }
@@ -668,7 +694,20 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
       rig.tuft.visible = !look.hat || look.hat === 'bow'
       rig.scarf.visible = look.neck === 'scarf'
       for (const paw of rig.paws) paw.visible = !look.feet
-      play('jump')
+      // finish whatever was still popping before starting on the next
+      if (putSlot) for (const o of closet.parts(putSlot)) { const size = sizes.get(o); if (size) o.scale.copy(size) }
+      const added = SLOTS.filter(s => look[s.id] && look[s.id] !== before_[s.id])
+      before_ = { ...look }
+      putSlot = null
+      // several at once is a saved outfit being restored
+      if (added.length === 1 && !calm) {
+        putSlot = added[0]!.id
+        putAt = clock
+        if (putSlot === 'feet') play('jump')
+        else if (putSlot === 'top') { spinSpeed = 22; turnedAt = performance.now(); feel('love', 1500) }
+        else { play('boop'); feel(putSlot === 'glasses' ? 'cool' : 'happy', 1600) }
+        for (let i = 0; i < 9; i++) spray(puffs, v3((Math.random() - .5) * 1.8, putSlot === 'feet' ? .1 : putSlot === 'hat' ? 3.2 : 1.9, 1.1), v3((Math.random() - .5) * 2, Math.random() * 1.2, .5))
+      } else play('jump')
     },
     dispose: () => {},
   }
@@ -794,7 +833,7 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
   let raf = 0, previous = performance.now(), late = 0, frames = 0
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick)
-    const lively = dragging || body.held || airborne || showUntil > now || playing || Math.abs(spinSpeed) > .2 || now - lastAction < 2000 || since < 1
+    const lively = dragging || body.held || airborne || showUntil > now || playing || Math.abs(spinSpeed) > .2 || now - lastAction < 2000 || since < 1 || clock - putAt < 1.3
     const fps = mood === 'sleep' ? 15 : lively ? (weak ? 30 : small ? 45 : 60) : closet.busy && !weak ? 30 : 24
     const gap = now - previous
     if (gap < 1000 / fps - 5) return

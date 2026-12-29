@@ -1,7 +1,7 @@
 // Shape of GET /api/info, as built in backend/src/tiktok.rs.
 export interface Media { dl: string; src: string }
 export interface Quality extends Media { width: number; height: number; bitrate: number; codec: string; size: number; hevc: boolean }
-export interface Video extends Media { width: number; height: number; duration: number | null; qualities: Quality[] }
+export interface Video extends Media { width: number; height: number; duration: number | null; qualities: Quality[]; wm?: (Media & { width: number; height: number; size: number }) | null }
 export interface Slide extends Media { live: Media | null }
 export interface Music extends Media { title: string; author: string; duration: number | null; original: boolean; cover: Media | null }
 export interface Info {

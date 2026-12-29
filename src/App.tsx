@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, Suspense, lazy } from 'react'
 import { AnimatePresence, motion, useScroll, useSpring, useTransform, type Variants } from 'motion/react'
 import PandaStage from './panda/PandaStage'
 import { LOOK_KEY, savedLook } from './panda/client'
@@ -7,7 +7,9 @@ import Wardrobe from './Wardrobe'
 import type { PandaApi } from './panda/engine'
 import type { Mood } from './panda/moods'
 import type { ApiFailure, Info } from './types'
-import Result from './Result'
+// The result view is only needed after a link is read, so it loads once the page is idle.
+const loadResult = () => import('./Result')
+const Result = lazy(loadResult)
 import Scenery from './Scenery'
 import ThemeSwitch from './ThemeSwitch'
 import { Dropdown, Icon, Letters, Magnet, Reveal, Roll, Rotator, burst, copyText, extractLink, type IconName } from './ui'
@@ -16,7 +18,7 @@ const rise: Variants = { hidden: { opacity: 0, y: 30 }, show: { opacity: 1, y: 0
 const steps: [IconName, string, string][] = [
   ['link', 'Copy the link', 'Open the video in TikTok, tap Share, then tap Copy link.'],
   ['paste', 'Paste it here', 'Tap the Paste button, then Download.'],
-  ['down', 'Save the file', 'Watch the preview, choose a format and save it.'],
+  ['down', 'Save the file', 'Watch the preview, pick a quality and save it.'],
 ]
 const kinds: [IconName, string, string][] = [
   ['hd', 'Video', 'MP4 without the watermark, in HD when TikTok has it.'],
@@ -69,9 +71,20 @@ export default function App() {
 
   useEffect(() => {
     // one pointer listener feeds the hover spotlight on every .spot element
-    const spot = (e: PointerEvent) => { const el = (e.target as Element).closest?.<HTMLElement>('.spot'); if (!el) return; const b = el.getBoundingClientRect(); el.style.setProperty('--mx', e.clientX - b.x + 'px'); el.style.setProperty('--my', e.clientY - b.y + 'px') }
+    let next = 0
+    const spot = (e: PointerEvent) => {
+      // a finger has no hover, and one layout read per frame is enough for a mouse
+      if (e.pointerType !== 'mouse' || next) return
+      const el = (e.target as Element).closest?.<HTMLElement>('.spot')
+      if (el) next = requestAnimationFrame(() => { next = 0; const b = el.getBoundingClientRect(); el.style.setProperty('--mx', e.clientX - b.x + 'px'); el.style.setProperty('--my', e.clientY - b.y + 'px') })
+    }
+    // decorations stop moving while the page scrolls
+    let rest = 0
+    const root = document.documentElement
+    const moving = () => { if (!rest) root.classList.add('scrolling'); else clearTimeout(rest); rest = window.setTimeout(() => { rest = 0; root.classList.remove('scrolling') }, 160) }
+    addEventListener('scroll', moving, { passive: true })
     addEventListener('pointermove', spot, { passive: true })
-    return () => removeEventListener('pointermove', spot)
+    return () => { removeEventListener('pointermove', spot); removeEventListener('scroll', moving) }
   }, [])
 
   const feel = (mood: Mood, ms?: number) => pet.current?.feel(mood, ms)
@@ -92,7 +105,7 @@ export default function App() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!url.trim()) { input.current?.focus(); return fail('Paste a TikTok link first.', 'tears') }
-    input.current?.blur(); setMsg(''); setData(null); setBusy(true); feel('think', 30000)
+    input.current?.blur(); setMsg(''); setData(null); setBusy(true); feel('think', 30000); void loadResult()
     try {
       const res = await fetch('/api/info?url=' + encodeURIComponent(url.trim()))
       const v = await res.json().catch(() => null) as (Info & ApiFailure) | null
@@ -117,14 +130,14 @@ export default function App() {
   const menu: { icon: IconName; label: string }[] = [{ icon: 'shirt', label: 'Wardrobe' }, { icon: 'paw', label: 'Change expression' }, { icon: 'music', label: 'Do a trick' }, { icon: 'bolt', label: 'How to download' }, { icon: 'trash', label: 'Clear the link' }]
   const act = (n: number) => [openCloset, () => pet.current?.cycle(), () => pet.current?.trick(), () => document.getElementById('how')?.scrollIntoView({ behavior: 'smooth' }), () => { clear(); note('Cleared', 'trash') }][n]?.()
 
-  const say = msg ? msg : busy ? 'Hold on, I’m reading that link…' : hasResult ? 'Got it! Pick a format below.' : url ? 'Looks good. Tap Download.' : 'Hi! Drop a TikTok link in my box.'
+  const say = msg ? msg : busy ? 'Hold on, I’m reading that link…' : hasResult ? 'Got it! Pick a quality below.' : url ? 'Looks good. Tap Download.' : 'Hi! Drop a TikTok link in my box.'
 
   return <>
     <motion.i className="progress" style={{ scaleX: bar }} />
     <Scenery />
     <main>
       <header className="top">
-        <a className="brand" href="/"><img src="/favicon.svg" alt="" width="42" height="42" /><span>TikDL</span></a>
+        <a className="brand" href="/"><img src="/favicon.svg" alt="" width="42" height="42" /><span>BambooClip</span></a>
         <div className="tools"><ThemeSwitch /><Dropdown label="Options" items={menu} onPick={act} /></div>
       </header>
 
@@ -184,7 +197,7 @@ export default function App() {
           <div className="stalk-load" aria-hidden="true">{Array.from({ length: 8 }, (_, n) => <i key={n} style={{ '--i': n } as CSSProperties} />)}</div>
           {[52, 320, 18, 18, 76].map((h, n) => <div key={n} className="sk" style={{ height: h }} />)}
         </motion.div>}
-        {data && <Result key={data.id} v={data} feel={feel} note={note} />}
+        {data && <Suspense key={data.id} fallback={null}><Result v={data} feel={feel} note={note} /></Suspense>}
       </AnimatePresence>
 
       <section id="how">

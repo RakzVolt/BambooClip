@@ -8,20 +8,27 @@ import skinUrl from './skin.pak?url'
 const browser = typeof window !== 'undefined'
 const threaded = browser && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && 'transferControlToOffscreen' in HTMLCanvasElement.prototype
 const startWorker = () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
-const loadSkin = () => fetch(skinUrl).then(res => {
+
+// The page comes first, the panda right behind it. His mesh is asked for at once at low
+// priority, so it arrives alongside the page without pushing in front of anything, and the
+// worker starts as soon as the first screen has been painted (not after every picture loads).
+const fetchSkin = () => fetch(skinUrl, { priority: 'low' } as RequestInit).then(res => {
   if (!res.ok) throw new Error(`skin: ${res.status}`)
   // gzipped inside the file, so it stays small on any host
   return new Response(res.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 })
-
-// The page comes first. The model's three files are only asked for once the page has
-// loaded and painted, so they never compete with the text and buttons for bandwidth or CPU.
 let skin: Promise<ArrayBuffer> | null = null
+const loadSkin = () => skin ??= fetchSkin()
+// The worker is started here too: it downloads, reads and compiles its script on its own
+// thread while the page is still being drawn, so it is ready when the canvas is.
+let early: Worker | null = null
+if (browser) {
+  loadSkin().catch(() => { skin = null })
+  if (threaded) early = startWorker()
+}
 const pageFirst = () => new Promise<void>(resolve => {
-  const painted = () => requestAnimationFrame(() => setTimeout(resolve))
-  if (document.readyState === 'complete') painted()
-  else addEventListener('load', painted, { once: true })
-  setTimeout(resolve, 2500) // a tab in the background gets no animation frames
+  requestAnimationFrame(() => setTimeout(resolve))
+  setTimeout(resolve, 1200) // a tab in the background gets no animation frames
 })
 
 export const LOOK_KEY = 'tikdl-look'
@@ -41,7 +48,16 @@ export function mountPanda(host: HTMLElement, done: (ok: boolean) => void): Pand
     const b = canvas.getBoundingClientRect()
     return { x: b.x, y: b.y, width: b.width, height: b.height }
   }
-  const state = () => send({ kind: 'state', rect: rect(), hidden: document.hidden, visible })
+  let still: ReturnType<typeof setTimeout> | undefined
+  const state = () => send({ kind: 'state', rect: rect(), hidden: document.hidden, visible: visible && !still })
+  // While the page is scrolling the panda holds its last frame, so the GPU is free for the scroll.
+  // One message when it starts and one when it ends, with no layout reads in between.
+  const scrolling = () => {
+    const first = !still
+    clearTimeout(still)
+    still = setTimeout(() => { still = undefined; state() }, 140)
+    if (first) state()
+  }
 
   const listen = () => {
     const forward = (kind: 'input' | 'page') => (e: Event) => {
@@ -66,7 +82,9 @@ export function mountPanda(host: HTMLElement, done: (ok: boolean) => void): Pand
     }, { passive: false, signal })
     for (const type of ['touchend', 'touchcancel']) canvas.addEventListener(type, letGo, { passive: true, signal })
     canvas.addEventListener('contextmenu', e => e.preventDefault(), { signal })
-    for (const type of ['pointerdown', 'pointermove', 'keydown', 'scroll']) addEventListener(type, forward('page'), { passive: true, signal })
+    for (const type of ['pointerdown', 'pointermove', 'keydown']) addEventListener(type, forward('page'), { passive: true, signal })
+    let told = 0
+    addEventListener('scroll', e => { if (e.timeStamp - told > 400) { told = e.timeStamp; forward('page')(e) } }, { passive: true, signal })
   }
 
   async function start(useWorker: boolean) {
@@ -75,8 +93,8 @@ export function mountPanda(host: HTMLElement, done: (ok: boolean) => void): Pand
     canvas = document.createElement('canvas')
     host.append(canvas)
     // worker and mesh download side by side
-    if (useWorker) worker = startWorker()
-    const data = await (skin ??= loadSkin())
+    if (useWorker) { worker = early ?? startWorker(); early = null }
+    const data = await loadSkin()
     if (signal.aborted) return worker?.terminate()
     const got = (m: FromPanda) => {
       if (m.kind === 'ready') { settle(); done(true) }
@@ -110,10 +128,10 @@ export function mountPanda(host: HTMLElement, done: (ok: boolean) => void): Pand
       sized.observe(host)
       const seen = new IntersectionObserver(([entry]) => { visible = entry!.isIntersecting; state() })
       seen.observe(host)
-      addEventListener('scroll', state, { passive: true, signal })
+      addEventListener('scroll', scrolling, { passive: true, signal })
       addEventListener('resize', state, { passive: true, signal })
       document.addEventListener('visibilitychange', state, { signal })
-      signal.addEventListener('abort', () => { sized.disconnect(); seen.disconnect() })
+      signal.addEventListener('abort', () => { sized.disconnect(); seen.disconnect(); clearTimeout(still) })
     }
     listen()
   }

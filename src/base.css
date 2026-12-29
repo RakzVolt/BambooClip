@@ -247,3 +247,30 @@ body:has(.closet){padding-bottom:46svh}
 @keyframes dock-pop{from{opacity:0;transform:translateY(14px) scale(.6)}}
 .pet canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 @media (prefers-reduced-motion:reduce){.dock,.dock button{animation:none}}
+
+/* ---------- smooth scrolling ---------- */
+.scrolling :is(.drift,.fly,.sway,.chip>span,.moon::after,.glitch,.wavy span){animation-play-state:paused}
+@media(pointer:coarse){.result,.box,.pop{backdrop-filter:none}}
+
+/* ---------- wardrobe: pictures only ---------- */
+.closet-head h2{display:grid;place-items:center;width:38px;height:38px}
+.closet-head h2 svg.i{width:26px;height:26px}
+.closet-strip{display:grid;place-items:center;width:38px;height:38px;padding:0;border-radius:14px}
+.closet-tabs button{padding:4px;border-radius:18px;flex:1 0 50px;justify-content:center}
+.closet-tabs button i{border-radius:18px}
+.closet-tabs button img{position:relative;width:44px;height:44px;transition:scale .25s cubic-bezier(.2,1.6,.4,1)}
+.closet-tabs button:hover img,.closet-tabs button[aria-selected=true] img{scale:1.14}
+.closet-tabs button b{position:absolute;top:4px;right:4px}
+.closet-grid button{contain-intrinsic-size:auto 96px;justify-content:center}
+.closet-grid button[aria-pressed=true] img{animation:worn .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes worn{0%{scale:.6;rotate:-14deg}60%{scale:1.18;rotate:7deg}}
+/* phone: a low sheet with four to a row */
+@media(max-width:699px){.closet-grid{grid-template-columns:repeat(4,1fr)}}
+/* laptop: the categories become a rail down the side */
+@media(min-width:1000px){
+  .closet{display:grid;grid-template-columns:62px 1fr;grid-template-rows:auto 1fr;width:430px}
+  .closet-head{grid-column:1/-1}
+  .closet-tabs{flex-direction:column;overflow-x:visible;overflow-y:auto}
+  .closet-tabs button{flex:0 0 56px}
+  .closet-grid{grid-template-columns:repeat(3,1fr);align-content:start;min-height:0}
+}
