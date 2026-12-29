@@ -11,6 +11,7 @@ attribute float furLen;
 attribute float face, belly, ink;
 varying float vInk;
 uniform float uLayers, uLength, uTime, uBreath, uRidge;
+varying float vLeg;
 uniform vec2 uBrowL, uBrowR;
 #include <skinning_pars_vertex>
 varying float vShade;
@@ -53,6 +54,12 @@ void main() {
   vObjNormal = n;
   vView = normalize(cameraPosition - world.xyz);
   vRoot = position;
+  // only the skinned coat has legs that shoes can cover
+  #ifdef USE_SKINNING
+    vLeg = position.y;
+  #else
+    vLeg = 100.0;
+  #endif
   vT = t;
   vTint = tint;
   vInk = ink;
@@ -61,7 +68,8 @@ void main() {
 }`
 
 const fragmentShader = /* glsl */`
-uniform float uDensity;
+uniform float uDensity, uShoe;
+varying float vLeg;
 varying vec3 vTint, vNormal, vObjNormal, vView, vRoot;
 varying float vT, vLen, vShade, vInk;
 
@@ -78,6 +86,8 @@ void main() {
   vec3 cell = floor(g);
   float h = hash(cell);
   if (vT > 0.0) {
+    // hair does not stick out through the side of a boot
+    if (vInk > 0.5 && vLeg < uShoe) discard;
     float lock = hash(floor(vRoot * 13.0) + 3.0);
     float height = 0.44 + 0.36 * h + 0.2 * lock;
     if (vLen < 0.03 || vT > height) discard;
@@ -129,7 +139,7 @@ export class Fur {
       vertexShader,
       fragmentShader,
       uniforms: {
-        uLayers: { value: layers }, uLength: { value: .105 }, uTime: { value: 0 }, uDensity: { value: 50 },
+        uLayers: { value: layers }, uLength: { value: .105 }, uTime: { value: 0 }, uDensity: { value: 50 }, uShoe: { value: -10 },
         uBreath: { value: 0 }, uRidge: { value: .03 }, uBrowL: { value: new Vector2() }, uBrowR: { value: new Vector2() },
       },
     })

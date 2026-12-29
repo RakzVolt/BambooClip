@@ -104,6 +104,13 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
   if (framing === 'head') floor.visible = rig.stick.visible = false
 
   const camera = new PerspectiveCamera(24, 1, .1, 60)
+  let aim = { x: 0, y: 0, d: 1 }, camLift = 0
+  // lifting him makes the camera step back so he stays in the picture
+  const frameUp = () => {
+    const d = aim.d + camLift * 2.7
+    camera.position.set(aim.x, aim.y + d * .055 + camLift * .4, d)
+    camera.lookAt(aim.x, aim.y + camLift * .62, 0)
+  }
   const resize = () => {
     const w = view.rect.width || 1, h = view.rect.height || 1
     renderer.setSize(w, h, false)
@@ -111,8 +118,8 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
     const [cx, cy, width, height] = framing === 'head' ? [0, 2.5 + LIFT, 2.85, 2.55] : [.16, 2.15 + LIFT / 2, 4.5, 4.7 + LIFT]
     const tan = Math.tan(camera.fov * Math.PI / 360)
     const distance = Math.max(height / 2 / tan, width / 2 / tan / camera.aspect) + .9
-    camera.position.set(cx, cy + distance * .055, distance)
-    camera.lookAt(cx, cy, 0)
+    aim = { x: cx, y: cy, d: distance }
+    frameUp()
     camera.updateProjectionMatrix()
   }
   resize()
@@ -172,6 +179,8 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
   let mood: Mood = 'idle', moodTimer: ReturnType<typeof setTimeout> | undefined, lastAction = performance.now(), held = false, clock = 0
   let mouthNow: MouthShape = mouths.smile, mouthFrom: MouthShape = mouths.smile, mouthTo: MouthShape = mouths.smile, mouthT = 1
   const look = new Vector2(), lookTarget = new Vector2()
+  // turning round by himself to show off something on his back
+  let showUntil = 0, onBack: string | undefined, dressed = false
   let blinkAt = 2.5, spin = 0, spinSpeed = 0, turnedAt = 0, dragging = false
   let since = 0, wear = 0, raise = 0, lean = 0, chewing = false, nextHeart = 0
   const armAt = RESTING.clone(), armTo = v3(), target = v3(), hand = v3(), rest = v3()
@@ -181,6 +190,41 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
     headX: spring(), headY: spring(70, 12), headZ: spring(70, 11), lean: spring(40, 9), sway: spring(35, 7),
     kickL: spring(80, 9), kickR: spring(80, 9), armX: spring(130, 17), armY: spring(130, 17), armZ: spring(130, 17),
     ears: spring(120, 9), tail: spring(60, 6),
+    jiggle: spring(140, 7), flop: spring(90, 6), squish: spring(190, 9), swing: spring(38, 4),
+  }
+  // ---- being picked up: he is pulled towards the finger like something with weight, and falls when let go
+  const body = { x: 0, y: 0, vx: 0, vy: 0, held: false, tx: 0, ty: 0 }
+  let airborne = false, highest = 0
+  function physics(dt: number) {
+    const before = { vx: body.vx, vy: body.vy }
+    for (let left = dt; left > 0; left -= .016) {
+      const h = Math.min(left, .016)
+      if (body.held) {
+        // the pull of the hand against his own weight, so he trails behind and overshoots
+        body.vx += ((body.tx - body.x) * 95 - body.vx * 11) * h
+        body.vy += ((body.ty - body.y) * 95 - body.vy * 11 - 4) * h
+      } else {
+        body.vx += (-body.x * 26 - body.vx * 7) * h
+        if (airborne || body.y > 0) body.vy -= 13 * h
+      }
+      body.x += body.vx * h
+      body.y += body.vy * h
+      if (body.y <= 0) {
+        const impact = Math.max(0, -body.vy)
+        body.y = 0
+        if (impact > .5) sp.squish.at = Math.min(.17, impact * .033)
+        body.vy = !body.held && impact > 1.4 ? impact * .36 : Math.max(0, body.vy)
+      }
+    }
+    airborne = body.y > .002 || Math.abs(body.vy) > .05
+    if (airborne) highest = Math.max(highest, body.y)
+    else if (highest && !body.held) {
+      // a proper fall leaves him seeing stars
+      if (highest > .75) feel('dizzy', 1800)
+      else if (highest > .15) feel('happy', 1500)
+      highest = 0
+    }
+    return { ax: dt ? (body.vx - before.vx) / dt : 0, ay: dt ? (body.vy - before.vy) / dt : 0 }
   }
   sp.armX.at = RESTING.x; sp.armY.at = RESTING.y; sp.armZ.at = RESTING.z
   const bits: { mesh: Mesh; speed: Vector3; age: number }[] = []
@@ -356,6 +400,7 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
       if (mood === 'music') armTo.y += .25 + Math.sin(t * 10) * .22
     }
     if (stage.arm && !busy) armTo.copy(stage.arm)
+    if ((body.held || airborne) && !busy) { armTo.copy(POSES.wow!); armTo.y += Math.sin(t * 11) * .12 + clamp(-body.vy * .12, -.3, .35) }
     if (still || busy) armAt.copy(armTo)
     else armAt.set(sp.armX.to(armTo.x, dt), sp.armY.to(armTo.y, dt), sp.armZ.to(armTo.z, dt))
 
@@ -382,7 +427,7 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
     rig.shades.visible = wear > .23
     // the panda takes off what it has on its nose before trying on the other pair
     for (const pair of closet.parts('glasses')) pair.visible = !rig.shades.visible
-    closet.tick(still ? 0 : t)
+    closet.tick(still ? 0 : t, still ? 0 : dt)
     if (rig.shades.visible) {
       rig.root.updateMatrixWorld()
       rig.skull.worldToLocal(rig.paw.getWorldPosition(hand))
@@ -441,6 +486,8 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
       rig.setMouth(mouthNow)
     }
 
+    const force = still ? { ax: 0, ay: 0 } : physics(dt)
+    const dangling = body.held ? 1 : clamp(body.y * 3, 0, 1)
     const face = moods[mood], settle = still ? 1 : 1 - Math.exp(-dt * 10)
     const set = (s: ReturnType<typeof spring>, to: number) => still ? (s.at = to) : s.to(to, dt)
 
@@ -473,15 +520,22 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
     const kick = (i: number) => kicking ? Math.max(0, Math.sin(t * kicking + i * Math.PI)) * (mood === 'music' ? .28 : .2) : 0
     ;([['legL', 'footL', sp.kickL, stage.kickL], ['legR', 'footR', sp.kickR, stage.kickR]] as const).forEach(([leg, foot, spr, asked], i) => {
       const up = set(spr, asked + kick(i))
-      b[leg].rotation.set(-up * .42, up * (i ? .12 : -.12), sway * .2)
+      // off the ground the legs hang loose and pedal
+      const loose = dangling * (.22 + Math.sin(t * 9 + i * Math.PI) * .24) - sp.flop.at * .5
+      b[leg].rotation.set(-up * .42 + loose, up * (i ? .12 : -.12), sway * .2 + dangling * (i ? .1 : -.1))
       // now and then the toes curl by themselves
       const wiggle = Math.max(0, Math.sin(t * .9 + i * 2.1) - .82) * Math.sin(t * 15) * 1.1
       b[foot].rotation.set(up * .22 + wiggle * .1, 0, spr.speed * .02 * (i ? 1 : -1))
     })
 
+    const jiggle = set(sp.jiggle, clamp(body.vy * .16, -.6, .6))
+    const flop = set(sp.flop, clamp(body.vx * .13, -.6, .6))
+    rig.tail.rotation.x = jiggle * .8
     rig.tail.rotation.y = set(sp.tail, Math.sin(t * (mood === 'happy' || mood === 'love' ? 11 : 2.6)) * .35)
-    rig.scarfTail.rotation.z = Math.sin(t * 2) * .09 - sway * .5
-    rig.bell.rotation.z = Math.sin(t * 2.2) * .06 - sway * .8
+    rig.scarfTail.rotation.z = Math.sin(t * 2) * .09 - sway * .5 + flop * 1.4
+    rig.scarfTail.rotation.x = -Math.abs(jiggle) * .7
+    rig.tuft.rotation.set(jiggle * .9, 0, flop * 1.2)
+    rig.bell.rotation.z = Math.sin(t * 2.2) * .06 - sway * .8 + flop * 1.6
     rig.bamboo.rotation.z = -.035 + Math.sin(t * .9) * .008
     const rustle = mood === 'hug' || mood === 'music' || mood === 'munch' ? 2 : 1
     rig.leaves.forEach((l, i) => { l.rotation.x = Math.sin(t * 2 * rustle + i * 1.7) * .16 * rustle })
@@ -538,7 +592,7 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
       const side = i ? 1 : -1
       const p = progress(i ? 'flickR' : 'flickL')
       const flick = p < 0 ? 0 : Math.sin(p * Math.PI * 4) * .34 * (1 - p) * side
-      ear.rotation.set(-back * .55, 0, flick - side * back * .28 + sp.headZ.speed * .05)
+      ear.rotation.set(-back * .55 + jiggle * .7, 0, flick - side * back * .28 + sp.headZ.speed * .05 + flop * .6 - side * jiggle * .35)
     })
     const boop = progress('boop')
     rig.nose.scale.set(1 + (boop < 0 ? 0 : Math.sin(boop * Math.PI * 3) * .4 * (1 - boop)), 1 - (boop < 0 ? 0 : Math.sin(boop * Math.PI * 3) * .28 * (1 - boop)), 1)
@@ -548,16 +602,33 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
     let y = 0, squash = 0
     if (jump >= 0) {
       if (jump < .18) squash = Math.sin(jump / .18 * Math.PI / 2) * .08
-      else if (jump < .72) { const k = (jump - .18) / .54; y = Math.sin(k * Math.PI) * .34; squash = -Math.sin(k * Math.PI) * .045 }
+      // thrown up and pulled back down: a true parabola
+      else if (jump < .72) { const k = (jump - .18) / .54; y = 4 * k * (1 - k) * .42; squash = -Math.abs(1 - 2 * k) * .055 }
       else squash = Math.sin((jump - .72) / .28 * Math.PI) * .07
     }
     if (sob >= 0) squash += Math.sin(sob * Math.PI * 4) * .025
-    squash += stage.squash
-    rig.root.position.y = y + stage.lift + LIFT * (1 - squash)
+    // the pull stretches him towards the finger, and landing squashes him
+    squash += stage.squash + set(sp.squish, 0)
+    if (body.held) squash -= clamp((body.ty - body.y) * .2, -.08, .12)
+    else if (airborne) squash -= clamp(Math.abs(body.vy) * .014, 0, .06)
+    // he swings from the scruff: the higher the pivot, the more his feet trail
+    const tip = set(sp.swing, clamp(body.vx * .11 + force.ax * .006 + (body.held ? Math.sin(t * 4) * .03 : 0), -.5, .5))
+    rig.root.position.x = body.x + Math.sin(tip) * 1.7
+    rig.root.position.y = y + stage.lift + body.y + (1 - Math.cos(tip)) * 1.7 + LIFT * (1 - squash)
     rig.root.scale.set(1 + squash * .7, 1 - squash, 1 + squash * .7)
-    rig.root.rotation.z = stage.tilt
+    rig.root.rotation.z = stage.tilt + tip
+    const height = Math.max(0, body.y + y)
+    floor.position.x = .12 + body.x
+    floor.scale.setScalar(Math.max(.45, 1 - height * .3))
+    const wanted = clamp(body.y, 0, 1.4)
+    if (Math.abs(wanted - camLift) > .004) { camLift += (wanted - camLift) * (1 - Math.exp(-dt * 5)); frameUp() }
 
-    if (!dragging) {
+    if (!dragging && showUntil > performance.now()) {
+      // three quarters round, the short way, so the face stays in sight
+      const turn = Math.PI * .82, goal = Math.round((spin - turn) / (Math.PI * 2)) * Math.PI * 2 + turn
+      spin += (goal - spin) * (1 - Math.exp(-dt * 4))
+      turnedAt = performance.now() - 5500
+    } else if (!dragging) {
       // a flick keeps him turning; left alone for a while he faces the front again
       spin += spinSpeed * dt
       spinSpeed *= Math.exp(-dt * 3.5)
@@ -589,6 +660,11 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
     release: () => { held = false; lookTarget.set(0, 0) },
     dress: look => {
       closet.wear(look)
+      // not for the outfit he arrives in
+      if (dressed && look.back && look.back !== onBack) showUntil = performance.now() + 3800
+      else if (look.back !== onBack) showUntil = 0
+      onBack = look.back
+      dressed = true
       rig.tuft.visible = !look.hat || look.hat === 'bow'
       rig.scarf.visible = look.neck === 'scarf'
       for (const paw of rig.paws) paw.visible = !look.feet
@@ -608,11 +684,11 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
   }
 
   // ---- input
-  const listen = (on: EventTarget, type: string, fn: (e: PointerEvent & { at: number }) => void, o: AddEventListenerOptions) => on.addEventListener(type, fn as EventListener, o)
+  const listen = (on: EventTarget, type: string, fn: (e: PointerEvent & { at: number; touch: boolean }) => void, o: AddEventListenerOptions) => on.addEventListener(type, fn as EventListener, o)
   const stop = new AbortController()
   const { signal } = stop
   const ray = new Raycaster(), pointer = new Vector2()
-  let down: { x: number; y: number; at: number; spin: number; lastX: number; moved: number } | null = null, taps: number[] = [], mode = 0
+  let down: { x: number; y: number; at: number; spin: number; lastX: number; moved: number; on: boolean } | null = null, holding: ReturnType<typeof setTimeout> | undefined, taps: number[] = [], mode = 0
 
   const partAt = (e: PointerEvent) => {
     const b = view.rect
@@ -641,28 +717,64 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
       play('jump')
     }
   }
+  const pick = () => {
+    if (!down?.on || dragging || body.held || calm) return
+    endTrick()
+    body.held = true
+    body.tx = body.x
+    body.ty = body.y + .2
+    feel('wow', 60000)
+  }
+  const drop = () => {
+    clearTimeout(holding)
+    if (!body.held) return
+    body.held = false
+    airborne = true
+    feel('idle')
+  }
   listen(input, 'pointerdown', e => {
-    const now = e.at
-    down = { x: e.clientX, y: e.clientY, at: now, spin, lastX: e.clientX, moved: now }
+    const now = e.at, b = view.rect
+    // near enough to him to take hold of
+    const on = Math.abs(e.clientX - b.x - b.width / 2) < b.width * .34 && e.clientY - b.y > b.height * .08
+    down = { x: e.clientX, y: e.clientY, at: now, spin, lastX: e.clientX, moved: now, on }
     spinSpeed = 0
+    showUntil = 0
+    clearTimeout(holding)
+    holding = setTimeout(pick, 230)
   }, { signal })
   listen(input, 'pointermove', e => {
-    if (!down || Math.abs(e.clientX - down.x) < 8 && !dragging) return
-    dragging = true
+    if (!down) return
+    const dx = e.clientX - down.x, dy = e.clientY - down.y
+    if (!body.held && !dragging) {
+      if (Math.hypot(dx, dy) < 8) return
+      clearTimeout(holding)
+      // a mouse can simply pull him up; a finger moving up or down is scrolling the page
+      if (!e.touch && Math.abs(dy) > Math.abs(dx)) pick()
+      else if (Math.abs(dx) >= 8) dragging = true
+    }
+    lastAction = performance.now()
+    if (body.held) {
+      const unit = 2 * aim.d * Math.tan(camera.fov * Math.PI / 360) / (view.rect.height || 1)
+      body.tx = clamp(dx * unit, -1.1, 1.1)
+      body.ty = clamp(-dy * unit, 0, 1.5)
+      return
+    }
+    if (!dragging) return
     const now = e.at
     spinSpeed = clamp((e.clientX - down.lastX) * .012 / Math.max(.016, (now - down.moved) / 1000), -9, 9)
     down.lastX = e.clientX
     down.moved = now
     turnedAt = performance.now()
-    spin = down.spin + (e.clientX - down.x) * .012
+    spin = down.spin + dx * .012
   }, { signal })
   listen(input, 'pointerup', e => {
-    if (down && !dragging && e.at - down.at < 600) tap(e)
+    if (down && !dragging && !body.held && e.at - down.at < 600) tap(e)
     // a finger that stopped before lifting should not fling him
     if (down && e.at - down.moved > 90) spinSpeed = 0
+    drop()
     down = null; dragging = false
   }, { signal })
-  listen(input, 'pointercancel', () => { down = null; dragging = false; spinSpeed = 0 }, { signal })
+  listen(input, 'pointercancel', () => { drop(); down = null; dragging = false; spinSpeed = 0 }, { signal })
 
   const wake = () => {
     lastAction = performance.now()
@@ -682,8 +794,8 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
   let raf = 0, previous = performance.now(), late = 0, frames = 0
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick)
-    const lively = dragging || playing || Math.abs(spinSpeed) > .2 || now - lastAction < 2000 || since < 1
-    const fps = mood === 'sleep' ? 15 : lively ? (weak ? 30 : small ? 45 : 60) : 24
+    const lively = dragging || body.held || airborne || showUntil > now || playing || Math.abs(spinSpeed) > .2 || now - lastAction < 2000 || since < 1
+    const fps = mood === 'sleep' ? 15 : lively ? (weak ? 30 : small ? 45 : 60) : closet.busy && !weak ? 30 : 24
     const gap = now - previous
     if (gap < 1000 / fps - 5) return
     previous = now
@@ -720,6 +832,7 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
     clearInterval(sobbing)
     clearTimeout(moodTimer)
     clearTimeout(hello)
+    clearTimeout(holding)
     scene.traverse(o => { if (o instanceof Mesh) o.geometry.dispose() })
     renderer.dispose()
   }

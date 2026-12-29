@@ -16,7 +16,7 @@ export function runtime(send: (m: FromPanda) => void) {
         api = createPanda(view, m.skin)
         queue.splice(0).forEach(run)
         api.ready.then(() => send({ kind: 'ready' }), () => send({ kind: 'fail' }))
-      } catch { send({ kind: 'fail' }) }
+      } catch (e) { console.error(e); send({ kind: 'fail' }) }
     } else if (m.kind === 'call') {
       if (api) run(m)
       else queue.push(m)
@@ -31,7 +31,7 @@ export function runtime(send: (m: FromPanda) => void) {
       api?.dispose()
       api = null
     } else {
-      view[m.kind].dispatchEvent(event(m.type, { clientX: m.x, clientY: m.y, at: m.at }))
+      view[m.kind].dispatchEvent(event(m.type, { clientX: m.x, clientY: m.y, at: m.at, touch: m.touch }))
     }
   }
 }

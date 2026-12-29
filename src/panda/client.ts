@@ -14,10 +14,15 @@ const loadSkin = () => fetch(skinUrl).then(res => {
   return new Response(res.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 })
 
-// both start the moment this file runs, alongside the rest of the app
-let spare = threaded ? startWorker() : null
-let skin = browser ? loadSkin() : null
-skin?.catch(() => {})
+// The page comes first. The model's three files are only asked for once the page has
+// loaded and painted, so they never compete with the text and buttons for bandwidth or CPU.
+let skin: Promise<ArrayBuffer> | null = null
+const pageFirst = () => new Promise<void>(resolve => {
+  const painted = () => requestAnimationFrame(() => setTimeout(resolve))
+  if (document.readyState === 'complete') painted()
+  else addEventListener('load', painted, { once: true })
+  setTimeout(resolve, 2500) // a tab in the background gets no animation frames
+})
 
 export const LOOK_KEY = 'tikdl-look'
 export function savedLook(): Look {
@@ -41,18 +46,38 @@ export function mountPanda(host: HTMLElement, done: (ok: boolean) => void): Pand
   const listen = () => {
     const forward = (kind: 'input' | 'page') => (e: Event) => {
       const p = e as PointerEvent
-      send({ kind, type: e.type, x: p.clientX ?? 0, y: p.clientY ?? 0, at: p.timeStamp })
+      send({ kind, type: e.type, x: p.clientX ?? 0, y: p.clientY ?? 0, at: p.timeStamp, touch: p.pointerType === 'touch' })
     }
     canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); state() }, { signal })
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) canvas.addEventListener(type, forward('input'), { signal })
+    // a swipe scrolls the page as usual; a finger that rests first is holding the panda
+    let held: ReturnType<typeof setTimeout> | undefined, holding = false, from = { x: 0, y: 0 }
+    const letGo = () => { clearTimeout(held); holding = false }
+    canvas.addEventListener('touchstart', e => {
+      const t = e.touches[0]!
+      from = { x: t.clientX, y: t.clientY }
+      letGo()
+      held = setTimeout(() => { holding = true }, 180)
+    }, { passive: true, signal })
+    canvas.addEventListener('touchmove', e => {
+      const t = e.touches[0]!
+      if (holding) e.preventDefault()
+      else if (Math.hypot(t.clientX - from.x, t.clientY - from.y) > 8) clearTimeout(held)
+    }, { passive: false, signal })
+    for (const type of ['touchend', 'touchcancel']) canvas.addEventListener(type, letGo, { passive: true, signal })
+    canvas.addEventListener('contextmenu', e => e.preventDefault(), { signal })
     for (const type of ['pointerdown', 'pointermove', 'keydown', 'scroll']) addEventListener(type, forward('page'), { passive: true, signal })
   }
 
   async function start(useWorker: boolean) {
+    await pageFirst()
+    if (signal.aborted) return
     canvas = document.createElement('canvas')
     host.append(canvas)
-    const [data] = await Promise.all([skin ??= loadSkin()])
-    if (signal.aborted) return
+    // worker and mesh download side by side
+    if (useWorker) worker = startWorker()
+    const data = await (skin ??= loadSkin())
+    if (signal.aborted) return worker?.terminate()
     const got = (m: FromPanda) => {
       if (m.kind === 'ready') { settle(); done(true) }
       else if (useWorker) {
@@ -65,10 +90,8 @@ export function mountPanda(host: HTMLElement, done: (ok: boolean) => void): Pand
     }
     let surface: HTMLCanvasElement | OffscreenCanvas = canvas
     if (useWorker) {
-      worker = spare ?? startWorker()
-      spare = null
-      worker.onmessage = e => got(e.data)
-      worker.onerror = () => got({ kind: 'fail' })
+      worker!.onmessage = e => got(e.data)
+      worker!.onerror = () => got({ kind: 'fail' })
       surface = canvas.transferControlToOffscreen()
       send = (m, transfer = []) => worker?.postMessage(m, transfer)
     } else {

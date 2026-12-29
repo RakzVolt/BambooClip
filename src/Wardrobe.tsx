@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { SLOTS, type Look, type Outfit, type Slot } from './panda/outfit-names'
+import { EFFECTS, SLOTS, type Look, type Outfit, type Slot } from './panda/outfit-names'
 import { Icon } from './ui'
 
 // Each tile's picture is a render of the real 3D piece (made by scripts/thumbs).
@@ -38,8 +38,9 @@ export default function Wardrobe({ open, look, onWear, onClose }: { open: boolea
     <div className="closet-grid" key={tab}>
       <button type="button" aria-pressed={!look[tab]} onClick={() => wear()}><span className="bare" /><em>None</em></button>
       {slot.items.map(([id, label], n) => <motion.button type="button" key={id} aria-pressed={look[tab] === id} onClick={() => wear(id)} whileTap={{ scale: .93 }}
-        initial={{ opacity: 0, scale: .8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: n * .025 }}>
-        <img src={`/wear/${id}.webp`} alt="" width="96" height="96" decoding="async" /><em>{label}</em>
+        initial={{ opacity: 0, scale: .8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: Math.min(n, 9) * .025 }}>
+        <img src={`/wear/${tab}-${id}.webp`} alt="" width="96" height="96" loading="lazy" decoding="async" /><em>{label}</em>
+        {EFFECTS.has(`${tab}-${id}`) && <i className="fx" title="Has an effect"><Icon name="spark" /></i>}
       </motion.button>)}
     </div>
   </motion.div>}</AnimatePresence>

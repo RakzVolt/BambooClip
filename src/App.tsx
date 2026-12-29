@@ -139,7 +139,12 @@ export default function App() {
           <div className="pet-wrap">
             <PandaStage api={pet} />
           </div>
-          <p className="hint">Drag to turn me. Tap my ears, nose, paws or bamboo.</p>
+          {/* plain HTML and CSS, so it is there and usable while the 3D is still loading */}
+          <div className="dock" role="group" aria-label="Play with the panda">
+            {([['shirt', 'Wardrobe', openCloset], ['paw', 'Mood', () => pet.current?.cycle()], ['music', 'Trick', () => pet.current?.trick()], ['bolt', 'Jump', () => pet.current?.jump()]] as const).map(([icon, label, run], n) =>
+              <button type="button" key={label} onClick={run} style={{ '--i': n } as CSSProperties}><Icon name={icon} /><span>{label}</span></button>)}
+          </div>
+          <p className="hint">Drag to turn me, or hold and pull me up. Tap my ears, nose, paws or bamboo.</p>
         </div>
 
         <div className="intro">
