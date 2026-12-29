@@ -14,21 +14,11 @@ const precompress = {
     }
   }
 }
-// Ask for the 3D code and mesh together with the page, not after the app has started.
-const preload3d = {
-  name: 'preload-3d',
-  transformIndexHtml: {
-    order: 'post' as const,
-    handler: (_html: string, { bundle }: { bundle?: Record<string, unknown> }) => Object.keys(bundle ?? {}).flatMap(file =>
-      /skin-.*\.pak$/.test(file) ? [{ tag: 'link', attrs: { rel: 'preload', href: `/${file}`, as: 'fetch', crossorigin: '' }, injectTo: 'head' as const }]
-      : [])
-  }
-}
 // Social crawlers need absolute image URLs.
 const host = process.env.VERCEL_PROJECT_PRODUCTION_URL
 const site = process.env.SITE_URL || (host ? `https://${host}` : '')
 export default defineConfig({
   build: { chunkSizeWarningLimit: 700, assetsInlineLimit: 0 },
-  plugins: [react(), { name: 'site-url', transformIndexHtml: html => html.replaceAll('__SITE__', site) }, precompress, preload3d],
+  plugins: [react(), { name: 'site-url', transformIndexHtml: html => html.replaceAll('__SITE__', site) }, precompress],
   server: { proxy: { '/api': 'http://localhost:3000' } }
 })
