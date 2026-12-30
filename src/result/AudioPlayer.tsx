@@ -35,7 +35,13 @@ export default function AudioPlayer({ music, art, onPlay, onSaved }: { music: Mu
     el.value = `${a.currentTime}`; el.style.setProperty('--p', `${a.currentTime / (a.duration || 1) * 100}%`)
     if (now.current) now.current.textContent = clock(a.currentTime)
   }
-  useEffect(() => { draw(); return () => { cancelAnimationFrame(frame.current); void graph.current?.ctx.close() } }, [])
+  useEffect(() => {
+    draw()
+    // phones throw away the picture of a canvas that sits in a hidden tab, so paint it again on sight
+    const seen = new IntersectionObserver(([e]) => { if (e?.isIntersecting) draw() })
+    seen.observe(canvas.current!)
+    return () => { seen.disconnect(); cancelAnimationFrame(frame.current); void graph.current?.ctx.close() }
+  }, [])
 
   const wire = () => {
     if (graph.current || !audio.current) return
