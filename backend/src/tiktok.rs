@@ -2,6 +2,8 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
+use tokio::sync::Notify;
+
 use axum::http::StatusCode;
 use bytes::Bytes;
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
@@ -85,6 +87,20 @@ pub async fn fetch_follow<F>(
     initial_url: &str,
     base_headers: &HeaderMap,
     host_ok: F,
+) -> Result<FollowResult, ApiError>
+where
+    F: Fn(&str) -> bool,
+{
+    follow(client, initial_url, base_headers, host_ok, || ()).await
+}
+
+/// `fetch_follow` that also reports when a redirect led to a photo post.
+async fn follow<F>(
+    client: &reqwest::Client,
+    initial_url: &str,
+    base_headers: &HeaderMap,
+    host_ok: F,
+    on_photo: impl Fn(),
 ) -> Result<FollowResult, ApiError>
 where
     F: Fn(&str) -> bool,
@@ -186,7 +202,14 @@ where
                     )
                 })?;
                 drop(response);
-                current_url = next_url;
+                // don't download a photo page that arrives empty; open its /video/ twin
+                current_url = match video_twin(&next_url) {
+                    Some(twin) => {
+                        on_photo();
+                        twin
+                    }
+                    None => next_url,
+                };
                 continue;
             }
         }
@@ -835,7 +858,7 @@ pub fn extract_ssr_detail(html: &str) -> Result<SsrDetail, serde_json::Error> {
 
 pub fn video_twin(url: &Url) -> Option<Url> {
     let path = url.path();
-    if !path.contains("/photo/") {
+    if !path.contains("/photo/") || !url.host_str().is_some_and(is_page_host) {
         return None;
     }
     let mut twin = url.clone();
@@ -847,6 +870,7 @@ async fn scrape_primary_ssr(
     client: &reqwest::Client,
     parsed_url: &Url,
     primary_timeout: Duration,
+    photo_seen: &Notify,
 ) -> (Option<Url>, Result<Value, ApiError>) {
     let mut headers = HeaderMap::new();
     headers.insert(USER_AGENT, HeaderValue::from_static(UA));
@@ -859,20 +883,24 @@ async fn scrape_primary_ssr(
         HeaderValue::from_static("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"),
     );
 
+    let photo = std::sync::atomic::AtomicBool::new(false);
+    let on_photo = || {
+        photo.store(true, std::sync::atomic::Ordering::Relaxed);
+        photo_seen.notify_one();
+    };
     let scrape_fut = async {
-        let followed = fetch_follow(client, parsed_url.as_str(), &headers, is_page_host).await?;
+        // A photo post's own page arrives without the post; its /video/ address carries it.
+        let start = match video_twin(parsed_url) {
+            Some(twin) => {
+                on_photo();
+                twin
+            }
+            None => parsed_url.clone(),
+        };
+        let followed = follow(client, start.as_str(), &headers, is_page_host, on_photo).await?;
         let final_url = followed.url;
         let jar = followed.cookies;
-        let mut jar = jar;
-        let mut html = read_text_with_limit(followed.response, MAX_HTML_BYTES).await?;
-        // A photo post's own page arrives without the post; its /video/ address carries it.
-        if let Some(twin) = video_twin(&final_url) {
-            if !extract_ssr_detail(&html).is_ok_and(|d| d.item.is_some()) {
-                let again = fetch_follow(client, twin.as_str(), &headers, is_page_host).await?;
-                jar.extend(again.cookies);
-                html = read_text_with_limit(again.response, MAX_HTML_BYTES).await?;
-            }
-        }
+        let html = read_text_with_limit(followed.response, MAX_HTML_BYTES).await?;
         Ok::<(Url, BTreeMap<String, String>, String), ApiError>((final_url, jar, html))
     };
 
@@ -895,6 +923,13 @@ async fn scrape_primary_ssr(
         format!("{}{}", final_url.origin().ascii_serialization(), final_url.path())
     } else {
         parsed_url.to_string()
+    };
+
+    // keep showing the address the post really has
+    let canonical_url = if photo.load(std::sync::atomic::Ordering::Relaxed) {
+        canonical_url.replacen("/video/", "/photo/", 1)
+    } else {
+        canonical_url
     };
 
     let result = match extract_ssr_detail(&html) {
@@ -1021,14 +1056,30 @@ pub async fn get_info(
     // Only TikTok is asked. One more try covers a dropped or challenged first request.
     let deadline = Instant::now() + timeout.max(Duration::from_secs(4));
     let mut failure: Option<ApiError> = None;
+    // Live motion is asked for as soon as the link turns out to be a photo post, so the two
+    // waits overlap. Nothing is sent to tikwm for a video.
+    let photo_seen = Notify::new();
+    let until = deadline.min(Instant::now() + Duration::from_secs(8));
+    let live = async {
+        photo_seen.notified().await;
+        fetch_live_reply(client, &cache_key, until).await
+    };
+    tokio::pin!(live);
+    let mut answered: Option<Option<Value>> = None;
 
     for _ in 0..2 {
         let left = deadline.saturating_duration_since(Instant::now());
         if left < Duration::from_millis(1_500) {
             break;
         }
-        let (resolved, result) =
-            scrape_primary_ssr(client, &parsed_url, left.min(Duration::from_secs(9))).await;
+        let page = scrape_primary_ssr(client, &parsed_url, left.min(Duration::from_secs(9)), &photo_seen);
+        tokio::pin!(page);
+        let (resolved, result) = loop {
+            tokio::select! {
+                out = &mut page => break out,
+                reply = &mut live, if answered.is_none() => answered = Some(reply),
+            }
+        };
         match result {
             Ok(mut value) => {
                 // only a photo post with no motion yet goes to tikwm
@@ -1036,8 +1087,12 @@ pub async fn get_info(
                     .as_array()
                     .is_some_and(|l| !l.is_empty() && l.iter().all(|i| i["live"].is_null()));
                 if still {
-                    let until = deadline.min(Instant::now() + Duration::from_secs(10));
-                    match fetch_live_reply(client, &cache_key, until).await {
+                    photo_seen.notify_one();
+                    let reply = match answered.take() {
+                        Some(reply) => reply,
+                        None => (&mut live).await,
+                    };
+                    match reply {
                         Some(data) => add_live_motion(&mut value, &data),
                         // never keep a guess: the next try may get the motion
                         None => return Ok(Bytes::from(value.to_string())),
