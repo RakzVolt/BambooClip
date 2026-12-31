@@ -24,7 +24,6 @@ const MEDIA_HOSTS: &[&str] = &[
     "ibytedtos.com",
     "ibyteimg.com",
     "muscdn.com",
-    "tikwm.com",
 ];
 
 static AKAMAIZED_RE: LazyLock<Regex> =
