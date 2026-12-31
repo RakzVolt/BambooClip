@@ -56,7 +56,7 @@ async function run({ url, short }: Job) {
   if (Math.min(sw, sh) >= short) return say({ kind: 'done', file: source, width: sw, height: sh })
   const scale = short / Math.min(sw, sh)
   const width = Math.round(sw * scale / 2) * 2, height = Math.round(sh * scale / 2) * 2
-  const bitrate = 12_000_000
+  const bitrate = 8_000_000
   const codec = await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1'], { width, height, bitrate })
   if (!codec) throw new Error(`This device cannot encode ${width}×${height} video. Try a newer browser.`)
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() })

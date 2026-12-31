@@ -14,6 +14,7 @@ import './fonts.css'
 import './sections.css'
 import App from './App'
 import { applyTheme, currentTheme } from './theme'
+import './lite.css'
 
 applyTheme(currentTheme())
 // let the picture that came with the page reach the screen before React starts working

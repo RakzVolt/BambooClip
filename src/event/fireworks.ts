@@ -26,10 +26,10 @@ const panda = () => shape(g => {
 
 export function fireworks(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')!
-  const small = Math.min(innerWidth, innerHeight) < 700, CAP = small ? 520 : 900
-  let sparks: Spark[] = [], rockets: Rocket[] = [], w = 0, h = 0, raf = 0, last = 0
+  const small = Math.min(innerWidth, innerHeight) < 700, CAP = small ? 220 : 360
+  let sparks: Spark[] = [], rockets: Rocket[] = [], w = 0, h = 0, raf = 0, last = 0, dirty = false
 
-  const resize = () => { const r = Math.min(devicePixelRatio || 1, 1.25); w = innerWidth; h = innerHeight; canvas.width = w * r; canvas.height = h * r; ctx.setTransform(r, 0, 0, r, 0, 0) }
+  const resize = () => { const r = 1; w = innerWidth; h = innerHeight; canvas.width = w * r; canvas.height = h * r; ctx.setTransform(r, 0, 0, r, 0, 0) }
   resize(); addEventListener('resize', resize)
 
   const add = (s: Spark) => { if (sparks.length < CAP) sparks.push(s) }
@@ -40,7 +40,7 @@ export function fireworks(canvas: HTMLCanvasElement) {
       for (const [px, py] of points) add({ x, y, vx: 0, vy: 0, life: 3.4, max: 3.4, color: kind === 'year' ? '#ffd66b' : '#f4fff6', size: 2.4, drag: 1, g: 0, tx: x + px * k, ty: y + py * k })
       return
     }
-    const count = kind === 'willow' ? (small ? 60 : 100) : (small ? 70 : 120), speed = rand(150, small ? 230 : 320), second = pick(COLORS)
+    const count = kind === 'willow' ? (small ? 36 : 56) : (small ? 40 : 64), speed = rand(150, small ? 230 : 320), second = pick(COLORS)
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + rand(-.05, .05), v = kind === 'ring' ? speed : speed * Math.sqrt(Math.random())
       const willow = kind === 'willow'
@@ -59,6 +59,10 @@ export function fireworks(canvas: HTMLCanvasElement) {
     raf = requestAnimationFrame(frame)
     if (t - last < 32) return
     const dt = Math.min((t - last) / 1000, .05); last = t
+    // nothing in the air: don't repaint a full screen canvas for no reason
+    if (!rockets.length && !sparks.length) { if (dirty) { ctx.clearRect(0, 0, w, h); dirty = false } return }
+    if (document.documentElement.classList.contains('scrolling')) return
+    dirty = true
     // fade what is there rather than clearing it, which leaves the trails
     ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,.24)'; ctx.fillRect(0, 0, w, h)
     ctx.globalCompositeOperation = 'lighter'

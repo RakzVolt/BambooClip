@@ -94,13 +94,14 @@ export default function QualityMenu({ video, onSaved }: { video: NonNullable<Inf
           </div>
         </motion.div>
       )}</AnimatePresence>
-      {enlarge && <p className="q-note">Enlarged to 1080p and sharpened on your device, so keep this tab open. It adds pixels, not new detail.</p>}
+      {enlarge && <p className="q-note">Save video downloads the original right away. 1080p is enlarged on your device and takes longer; it adds pixels, not new detail.</p>}
       {busy ? <div className="q-work">
         <div className="q-bar" role="progressbar" aria-label="Upscaling" aria-valuenow={Math.round(work.p * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ scale: `${work.p} 1` }} /></div>
         <b>{Math.round(work.p * 100)}%</b>
         <button type="button" className="mini" onClick={stop}><Icon name="close" />Cancel</button>
-      </div> : <Magnet><motion.button type="button" className="go" whileTap={{ scale: .96 }} onClick={e => { if (enlarge) return upscale(e.currentTarget); grab(now.dl!); burst(e.currentTarget); onSaved(now) }}>
-        <Icon name="down" /><Roll key={enlarge ? 1 : 0} text={enlarge ? 'Make 1080p and save' : 'Save video'} /></motion.button></Magnet>}
+      </div> : <Magnet><motion.button type="button" className="go" whileTap={{ scale: .96 }} onClick={e => { grab(now.dl!); burst(e.currentTarget); onSaved(now) }}>
+        <Icon name="down" /><Roll text="Save video" /></motion.button></Magnet>}
+      {enlarge && !busy && <button type="button" className="mini q-up" onClick={e => upscale(e.currentTarget)}>Make 1080p (slower)</button>}
       {work && 'why' in work && <p className="q-note bad" role="alert">{work.why}</p>}
     </div>
   )

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, type Variants } from 'motion/react'
 import { Icon, Reveal, type IconName } from './ui'
 
-const rise: Variants = { hidden: { opacity: 0, y: 34, scale: .96 }, show: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 120, damping: 16 } } }
+const rise: Variants = { hidden: {}, show: {} }
 const group = (gap: number) => ({ initial: 'hidden', whileInView: 'show', viewport: { once: true, amount: .15 }, variants: { show: { transition: { staggerChildren: gap } } } }) as const
 
 const shot = {

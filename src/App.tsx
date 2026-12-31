@@ -93,14 +93,35 @@ export default function App() {
     pet.current?.watch(b.x + Math.min(url.length * 9, b.width), b.y + b.height / 2)
   }, [url, focus])
 
+  // start reading a link as soon as it is in the box, so Download answers sooner
+  const early = useRef(new Map<string, Promise<Info>>())
+  const read = (link: string) => {
+    let hit = early.current.get(link)
+    if (!hit) {
+      hit = fetch('/api/info?url=' + encodeURIComponent(link)).then(async res => {
+        const v = await res.json().catch(() => null) as (Info & ApiFailure) | null
+        if (!res.ok || !v) throw Error(v?.error?.message || "Couldn't read that link. Try again in a moment.")
+        return v
+      })
+      early.current.set(link, hit)
+      // failures are retried; answers are kept briefly because TikTok's media links expire
+      hit.then(() => setTimeout(() => early.current.delete(link), 60_000), () => early.current.delete(link))
+    }
+    return hit
+  }
+  useEffect(() => {
+    const link = url.trim()
+    if (!/^https:\/\/([\w-]+\.)?tiktok\.com\/(@[\w.-]+\/(video|photo)\/\d{15,}|(t\/)?[\w-]{8,})/.test(link)) return
+    const t = setTimeout(() => { void read(link).catch(() => {}); void loadResult() }, 300)
+    return () => clearTimeout(t)
+  }, [url])
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!url.trim()) { input.current?.focus(); return fail('Paste a TikTok link first.', 'tears') }
     input.current?.blur(); setMsg(''); setData(null); setBusy(true); feel('think', 30000); void loadResult()
     try {
-      const res = await fetch('/api/info?url=' + encodeURIComponent(url.trim()))
-      const v = await res.json().catch(() => null) as (Info & ApiFailure) | null
-      if (!res.ok || !v) throw Error(v?.error?.message || "Couldn't read that link. Try again in a moment.")
+      const v = await read(url.trim())
       setData(v); feel('happy', 4000); pet.current?.wave()
     } catch (err) { fail(err instanceof Error ? err.message : 'Something went wrong. Try again.', 'cry') }
     setBusy(false)

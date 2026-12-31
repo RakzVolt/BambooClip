@@ -1,0 +1,7 @@
+/* Lighter page: no endless decoration, no live blur. */
+html .fly,html .drift,html .ny-rays{display:none}
+html :is(.sway,.chip>span,.moon::after,.glitch,.ny-garland circle,.ny-lantern,.ny-year span){animation:none}
+html :is(.result,.box,.pop,.toast,.bubble){backdrop-filter:none}
+html .bone,html .sk,html .pet-sk i{animation:lite-pulse 1.2s ease-in-out infinite alternate;background-position:0}
+@keyframes lite-pulse{to{opacity:.55}}
+.q-up{justify-self:center}

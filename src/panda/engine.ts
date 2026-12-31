@@ -75,8 +75,8 @@ function spring(stiffness = 90, damping = 13) {
 export function createPanda(view: View, skin: ArrayBuffer, { still = false, framing = 'full' }: PandaOptions = {}): PandaApi {
   const { calm, small, weak, canvas, input, page } = view
   // "default" lets phones stay on their efficient GPU
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'default', preserveDrawingBuffer: still })
-  let ratio = still ? Math.min(view.dpr, 2) : Math.min(view.dpr, weak ? 1.15 : small ? 1.4 : 1.6)
+  const renderer = new WebGLRenderer({ canvas, antialias: view.dpr < 1.5, alpha: true, powerPreference: 'default', preserveDrawingBuffer: still })
+  let ratio = still ? Math.min(view.dpr, 2) : Math.min(view.dpr, weak ? 1 : 1.25)
   renderer.setPixelRatio(ratio)
   // reading back the compile log makes the page wait for the GPU
   renderer.debug.checkShaderErrors = false
@@ -92,7 +92,7 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
   lamp('#a5e8c0', 1.5, -5, 2, -1.5)
   lamp('#e4f7d8', 1.1, 5, 1, -1.5)
 
-  const fur = new Fur(still ? 48 : weak ? 14 : small ? 16 : 26)
+  const fur = new Fur(still ? 48 : weak ? 8 : small ? 10 : 14)
   const rig = buildPanda(fur, skin)
   scene.add(rig.root)
   const closet = wardrobe({ ...rig, eyes: rig.eyes.map(e => e.root.position) })
@@ -834,15 +834,17 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick)
     const lively = dragging || body.held || airborne || showUntil > now || playing || Math.abs(spinSpeed) > .2 || now - lastAction < 2000 || since < 1 || clock - putAt < 1.3
-    const fps = mood === 'sleep' ? 15 : lively ? (weak ? 24 : small ? 30 : 60) : closet.busy && !weak ? 30 : small ? 18 : 24
+    const fps = mood === 'sleep' ? 15 : lively ? (weak ? 20 : small ? 24 : 30) : closet.busy && !weak ? 24 : small ? 12 : 15
     const gap = now - previous
     if (gap < 1000 / fps - 5) return
     previous = now
     if (!view.visible || view.hidden) return
+    // the GPU is left to the page while it scrolls
+    if (!dragging && !still && typeof document !== 'undefined' && document.documentElement.classList.contains('scrolling')) return
     frame(Math.min(gap / 1000, .07))
     if (gap > 1600 / fps) late++
     if (++frames === 90) {
-      if (late > 45 && fur.count > 10) {
+      if (late > 45 && fur.count > 6) {
         fur.setLayers(fur.count - 4)
         ratio = Math.max(1, ratio - .25)
         renderer.setPixelRatio(ratio)
