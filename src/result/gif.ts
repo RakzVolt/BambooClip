@@ -1,7 +1,7 @@
 import type { Slide } from '../types'
 import type { GifIn } from './gif.worker'
 
-const WIDTH = 480, FPS = 10, LONGEST = 6
+const WIDTH = 480, FPS = 10, LONGEST = 15
 
 const once = (el: HTMLElement, ok: string) => new Promise<void>((resolve, reject) => {
   const late = setTimeout(() => reject(new Error('The file took too long to load.')), 20_000)

@@ -4,7 +4,10 @@ import type { Slide } from '../types'
 import { Icon, burst, type IconName } from '../ui'
 import { grab } from './media'
 import { makeGif } from './gif'
-import LiveClip, { STILL_MS } from './LiveClip'
+import LiveClip from './LiveClip'
+
+/** How long the slideshow stays on a photo that does not move. */
+const STILL_MS = 3000
 
 /** The deck takes the shape of the photo on top. Very tall or wide ones are held to these limits. */
 const shape = (w: number, h: number) => w && h ? Math.min(1.9, Math.max(.52, w / h)) : 0
@@ -89,7 +92,7 @@ export default function Carousel({ images, note, onSaved }: { images: Slide[]; n
         <div className="deck-top">
           {now.live ? <button type="button" ref={pill} className="deck-live" aria-pressed={!still} aria-label={still ? 'Play Live Photo' : 'Pause Live Photo'} onClick={() => { setStill(!still); setBroken(null) }}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" pathLength="1" /><circle className="arc" cx="12" cy="12" r="9" pathLength="1" /><circle className="core" cx="12" cy="12" r="3.5" /></svg>
-            {broken === cur ? 'Motion failed' : 'LIVE'}
+            {broken === cur ? 'Motion failed' : 'LIVE'}<span className="deck-secs" />
           </button> : <span />}
           {n > 1 && <span className="deck-count">{cur + 1} / {n}</span>}
         </div>

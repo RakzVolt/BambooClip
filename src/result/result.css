@@ -156,7 +156,9 @@
 .deck-live circle{fill:none;stroke:#051f2030;stroke-width:2.5}
 .deck-live .arc{stroke:#235347;stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--p));stroke-linecap:round}
 .deck-live .core{fill:#235347;stroke:none}
-.deck-live[data-phase=rest] .arc{animation:rest 3s linear forwards}
+.deck-live[data-phase=rest] .arc{animation:rest 2s linear forwards}
+.deck-secs{font-weight:600;font-variant-numeric:tabular-nums;opacity:.7}
+.deck-secs:empty{display:none}
 @keyframes rest{from{stroke-dashoffset:0}to{stroke-dashoffset:1}}
 .deck-live[aria-pressed=false]{background:#000b;color:#f1fbf3}
 .deck-live[aria-pressed=false] .core{fill:#8eb69b80}
