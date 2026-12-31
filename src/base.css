@@ -1,7 +1,6 @@
 /* Bamboo grove, built only from #051F20 #0B2B26 #163832 #235347 #8EB69B #DAF1DE. */
 :root{
   --p0:#051f20;--p1:#0b2b26;--p2:#163832;--p3:#235347;--p4:#8eb69b;--p5:#daf1de;
-  --display:'Bricolage Grotesque Variable',system-ui,sans-serif;
   color-scheme:light;
   --night:var(--p5);--ink:var(--p0);--mute:var(--p3);
   --bg:var(--p5);--bg-top:#eefaf0;--bg-end:#c5e2ca;
@@ -29,10 +28,10 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;scroll-padding-top:16px}
 html{overflow-x:clip}
-body{font:400 16px/1.55 'Plus Jakarta Sans Variable',system-ui,sans-serif;color:var(--ink);background:linear-gradient(180deg,var(--bg-top) 0,var(--bg) 640px,var(--bg-end) 100%) var(--bg);transition:color .35s;min-height:100vh;overflow-x:clip;isolation:isolate;-webkit-tap-highlight-color:transparent}
+body{font:400 16px/1.55 'Outfit Variable',system-ui,sans-serif;color:var(--ink);background:linear-gradient(180deg,var(--bg-top) 0,var(--bg) 640px,var(--bg-end) 100%) var(--bg);transition:color .35s;min-height:100vh;overflow-x:clip;isolation:isolate;-webkit-tap-highlight-color:transparent}
 main{max-width:1120px;margin:auto;padding:16px 18px 24px;position:relative}
 h1,h2,h3,.brand{font-family:var(--display)}
-button{font:600 16px 'Plus Jakarta Sans Variable',system-ui,sans-serif;color:var(--ink);border:0;background:none;cursor:pointer}
+button{font:600 16px 'Outfit Variable',system-ui,sans-serif;color:var(--ink);border:0;background:none;cursor:pointer}
 :focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:12px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 ::selection{background:var(--scarf);color:var(--ink)}
@@ -60,7 +59,7 @@ button:hover .i-copy .move{animation:nudge .6s ease}
 
 /* ---------- header ---------- */
 .top{display:flex;justify-content:space-between;align-items:center;position:relative;z-index:20}
-.brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-size:24px;font-weight:800;letter-spacing:-.02em}
+.brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-size:19px;font-weight:700;letter-spacing:-.02em}
 .brand img{transition:rotate .5s cubic-bezier(.34,1.8,.64,1),scale .3s}
 .brand:hover img{rotate:-12deg;scale:1.12}
 .dd{position:relative}
@@ -120,7 +119,7 @@ button:hover .i-copy .move{animation:nudge .6s ease}
 @keyframes bob{50%{translate:0 -10px;rotate:3deg}}
 
 .intro{min-width:0;position:relative;z-index:5}
-h1{font-size:clamp(38px,11.4vw,76px);line-height:1.02;letter-spacing:-.035em;font-weight:800;perspective:600px;text-align:center}
+h1{font-size:clamp(29px,8.6vw,58px);line-height:1.12;letter-spacing:-.04em;font-weight:800;perspective:600px;text-align:center}
 .glitch{display:block;animation:glitch 6s steps(1) infinite}
 @keyframes glitch{0%,91%,100%{text-shadow:-2px 0 0 #8eb69b66,2px 0 0 #23534766}92%{text-shadow:-7px 0 0 var(--cyan),7px 0 0 var(--scarf);translate:3px 0}94%{text-shadow:6px 1px 0 var(--cyan),-6px -1px 0 var(--scarf);translate:-3px 0}96%{text-shadow:-4px 0 0 var(--cyan),4px 0 0 var(--scarf);translate:0}}
 .word{display:inline-block;white-space:nowrap}
@@ -155,7 +154,7 @@ h1{font-size:clamp(38px,11.4vw,76px);line-height:1.02;letter-spacing:-.035em;fon
 .tool.done{background:var(--done);border-color:var(--bamboo)}
 .tool .ic{display:grid}
 .magnet{display:grid}
-.go{position:relative;overflow:hidden;display:flex;justify-content:center;align-items:center;gap:12px;width:100%;height:68px;border-radius:24px;background:var(--ink);color:var(--night);font-family:var(--display);font-size:21px;font-weight:800;box-shadow:-5px 0 0 var(--cyan),5px 0 0 var(--scarf);margin:0;transition:box-shadow .25s,background .25s}
+.go{position:relative;overflow:hidden;display:flex;justify-content:center;align-items:center;gap:12px;width:100%;height:68px;border-radius:24px;background:var(--ink);color:var(--night);font-family:var(--display);font-size:17px;font-weight:700;box-shadow:-5px 0 0 var(--cyan),5px 0 0 var(--scarf);margin:0;transition:box-shadow .25s,background .25s}
 .go:hover{box-shadow:-8px 4px 0 var(--cyan),8px -4px 0 var(--scarf),0 18px 40px var(--shadow)}
 .go::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 38%,#8eb69b66 48%,#23534766 56%,transparent 66%);translate:-110% 0;transition:translate .7s}
 .go:hover::after{translate:110% 0}
@@ -183,7 +182,7 @@ h1{font-size:clamp(38px,11.4vw,76px);line-height:1.02;letter-spacing:-.035em;fon
   .pet-wrap{width:min(82%,310px)}
   .hint{display:none}
   .moon{width:min(62%,260px);top:48px}
-  h1{font-size:clamp(32px,9.4vw,60px)}
+  h1{font-size:clamp(26px,7.4vw,46px)}
   .sub{font-size:15px;margin:6px auto 14px}
   .field{min-height:56px}.field input{height:50px}
   .tool{height:48px}.go{height:60px}
@@ -193,7 +192,7 @@ h1{font-size:clamp(38px,11.4vw,76px);line-height:1.02;letter-spacing:-.035em;fon
   .stage{order:2}
   .intro h1,.intro .sub{text-align:left;margin-left:0}
   .line2,.rot-word{justify-content:flex-start}
-  h1{font-size:clamp(46px,5.1vw,62px)}
+  h1{font-size:clamp(34px,3.7vw,46px)}
   .pet-wrap{width:min(100%,510px)}
   .moon{width:min(82%,400px)}
   #msg{text-align:left}

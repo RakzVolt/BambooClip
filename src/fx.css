@@ -51,10 +51,10 @@
 
 /* ---------- sections ---------- */
 section{padding:64px 0 0}
-h2{font-size:clamp(30px,7vw,44px);letter-spacing:-.025em;line-height:1.15;margin-bottom:28px}
+h2{font-size:clamp(23px,5.6vw,34px);letter-spacing:-.025em;line-height:1.15;margin-bottom:28px}
 .mask{display:inline-block;overflow:hidden;vertical-align:bottom;padding:.05em .04em .12em}
 .mask>span{display:inline-block;transform-origin:left bottom}
-h3{font-size:21px;line-height:1.25;margin-bottom:4px}
+h3{font-size:17px;line-height:1.25;margin-bottom:4px}
 .steps{list-style:none;display:grid;gap:16px;position:relative}
 .stem{position:absolute;left:19px;top:10px;bottom:10px;width:10px;border-radius:6px;background:repeating-linear-gradient(180deg,#8eb69b 0 34px,#235347 34px 39px);transform-origin:top;scale:1 var(--grow,1)}
 .steps li{display:grid;grid-template-columns:48px minmax(0,1fr);gap:14px;align-items:center;position:relative}
