@@ -102,7 +102,7 @@
 .caption header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .caption header h3{font-size:16px;margin:0}
 .caption header~header{border-top:1px dashed var(--line);padding-top:14px;margin-top:4px}
-.cap{white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto;margin:0}
+.cap{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;max-height:340px;overflow:auto;margin:0}
 .cap.empty{color:var(--mute)}
 .caption ul{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
 .caption li{animation:chip .35s cubic-bezier(.2,1.4,.4,1) backwards;animation-delay:calc(var(--i) * 30ms)}
