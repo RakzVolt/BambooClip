@@ -18,10 +18,13 @@ function probe(src: string, done: (s: { w: number; h: number }) => void) {
 
 export default function QualityMenu({ video, onSaved }: { video: NonNullable<Info['video']>; onSaved: (c: Choice) => void }) {
   const [open, setOpen] = useState(false)
-  const [pick, setPick] = useState(0)
+  const [pick, setPick] = useState(-1)
   const [probed, setProbed] = useState<{ w: number; h: number } | null>(null)
   const box = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), asked = useRef(false)
-  const all = choices(video, probed), now = all[pick]!.dl ? all[pick]! : all[0]!
+  const all = choices(video, probed)
+  // until a choice is made, take the best one that needs no re-encoding on the device
+  const quick = all.find(c => c.dl && !(c.hd && c.short < 1080)) ?? all[0]!
+  const now = all[pick]?.dl ? all[pick]! : quick
   const [work, setWork] = useState<{ p: number } | { why: string } | null>(null)
   const job = useRef<Worker | null>(null)
   // the HD choices always come out at 1080p or better; the others are left as they are

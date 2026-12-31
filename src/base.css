@@ -8,7 +8,7 @@
   --cyan:var(--p3);--scarf:var(--p4);--bamboo:var(--p3);--gold:var(--p2);--done:var(--p4);--bad:#8f2d24;
   --moon-a:#c8e5ce;--moon-b:#8eb69b;--grove:var(--p3);--fly:var(--p3);
 }
-:root[data-theme=dark]{
+:root[data-theme=dark],:root[data-event=eve],:root[data-event=party]{
   color-scheme:dark;
   --night:var(--p0);--ink:var(--p5);--mute:var(--p4);
   --bg:var(--p0);--bg-top:var(--p1);--bg-end:#031415;

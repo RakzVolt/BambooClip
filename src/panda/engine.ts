@@ -834,7 +834,7 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick)
     const lively = dragging || body.held || airborne || showUntil > now || playing || Math.abs(spinSpeed) > .2 || now - lastAction < 2000 || since < 1 || clock - putAt < 1.3
-    const fps = mood === 'sleep' ? 15 : lively ? (weak ? 30 : small ? 45 : 60) : closet.busy && !weak ? 30 : 24
+    const fps = mood === 'sleep' ? 15 : lively ? (weak ? 24 : small ? 30 : 60) : closet.busy && !weak ? 30 : small ? 18 : 24
     const gap = now - previous
     if (gap < 1000 / fps - 5) return
     previous = now

@@ -13,3 +13,7 @@ button,.go,.a-save,.field input,summary{font-family:var(--btn)}
 .go{font-size:21px;font-weight:600;letter-spacing:.01em}
 /* numbers, timers and format labels */
 .v-time,.deck-count,.deck-secs,.deck-live,.q-badge,.n-views b,.numbers dd b,.deck-menu em,.v-rates button,.perk,.chip,.float,.sticker,.orbit span{font-family:var(--num)!important;font-weight:700}
+
+/* speed: live blur and endless decoration cost a phone more than they add */
+*,*::before,*::after{backdrop-filter:none!important}
+@media (pointer:coarse),(max-width:819px){.scenery :is(.sway,.drift,.fly),.orbit,.orbit *,.stage::before,.pet-wrap::before{animation:none!important}.scenery :is(.drift,.fly){display:none}}

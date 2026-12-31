@@ -11,6 +11,7 @@ import '@fontsource/chakra-petch/latin-700.css'
 import './base.css'
 import './fx.css'
 import './fonts.css'
+import './sections.css'
 import App from './App'
 import { applyTheme, currentTheme } from './theme'
 

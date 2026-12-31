@@ -1,36 +1,24 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, Suspense, lazy } from 'react'
-import { AnimatePresence, motion, useScroll, useSpring, useTransform, type Variants } from 'motion/react'
+import { AnimatePresence, motion, useScroll, useSpring, useTransform } from 'motion/react'
 import PandaStage from './panda/PandaStage'
 import { LOOK_KEY, savedLook } from './panda/client'
 import { FIRST_LOOK, type Look } from './panda/outfit-names'
 import Wardrobe from './Wardrobe'
+import EventGate from './event/EventGate'
 import type { PandaApi } from './panda/engine'
 import type { Mood } from './panda/moods'
 import type { ApiFailure, Info } from './types'
 // The result view is only needed after a link is read, so it loads once the page is idle.
 const loadResult = () => import('./Result')
 const Result = lazy(loadResult)
+// only first-time visitors, or a tap on the menu, ever download the tutorial
+const Tour = lazy(() => import('./Tour'))
+const TOUR_KEY = 'tour-done'
 import Scenery from './Scenery'
+import Below from './Below'
+import Loading from './Loading'
 import ThemeSwitch from './ThemeSwitch'
-import { Dropdown, Icon, Letters, Magnet, Reveal, Roll, Rotator, burst, copyText, extractLink, type IconName } from './ui'
-
-const rise: Variants = { hidden: { opacity: 0, y: 30 }, show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 130, damping: 17 } } }
-const steps: [IconName, string, string][] = [
-  ['link', 'Copy the link', 'Open the video in TikTok, tap Share, then tap Copy link.'],
-  ['paste', 'Paste it here', 'Tap the Paste button, then Download.'],
-  ['down', 'Save the file', 'Watch the preview, pick a quality and save it.'],
-]
-const kinds: [IconName, string, string][] = [
-  ['hd', 'Video', 'MP4 without the watermark, in HD when TikTok has it.'],
-  ['photo', 'Photo slides', 'Swipe through a photo post. Save one picture or all of them, Live Photos included.'],
-  ['music', 'Sound', 'Keep the audio as an MP3 and preview it before you save.'],
-]
-const faq: [string, string][] = [
-  ['Does it cost anything?', 'No. It is free and you don’t need an account.'],
-  ['Where does the file go?', 'To your browser’s Downloads folder. On iPhone, look in the Files app.'],
-  ['Why won’t my link work?', 'The post may be private or deleted. Check that it still opens, then copy the link again from TikTok’s Share menu.'],
-  ['Can I use the videos anywhere?', 'The video still belongs to the person who made it. Ask them before you post it again.'],
-]
+import { Dropdown, Icon, Letters, Magnet, Roll, Rotator, copyText, extractLink, type IconName } from './ui'
 
 // The panda's speech bubble, typed out as its state changes.
 function Bubble({ text, tone }: { text: string; tone: string }) {
@@ -40,23 +28,26 @@ function Bubble({ text, tone }: { text: string; tone: string }) {
   </motion.div>
 }
 
-function Faq({ q, a, open, toggle }: { q: string; a: string; open: boolean; toggle: () => void }) {
-  return <motion.div className={`faq spot${open ? ' open' : ''}`} variants={rise}>
-    <button type="button" aria-expanded={open} onClick={toggle}><span>{q}</span><i className="plus" /></button>
-    <AnimatePresence initial={false}>{open && <motion.div className="answer" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
-      <motion.p initial={{ y: -10, filter: 'blur(6px)' }} animate={{ y: 0, filter: 'blur(0px)' }}>{a}</motion.p>
-    </motion.div>}</AnimatePresence>
-  </motion.div>
-}
-
 export default function App() {
   const [url, setUrl] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [data, setData] = useState<Info | null>(null)
-  const [toast, setToast] = useState<{ text: string; icon: IconName; id: number } | null>(null), [did, setDid] = useState(''), [focus, setFocus] = useState(false), [asked, setAsked] = useState(0), [shake, setShake] = useState(0)
+  const [toast, setToast] = useState<{ text: string; icon: IconName; id: number } | null>(null), [did, setDid] = useState(''), [focus, setFocus] = useState(false), [shake, setShake] = useState(0)
   const pet = useRef<PandaApi | null>(null), input = useRef<HTMLInputElement>(null), timers = useRef<Record<string, number>>({})
   const { scrollYProgress, scrollY } = useScroll(), bar = useSpring(scrollYProgress), moonY = useTransform(scrollY, [0, 600], [0, 90])
   const hasResult = !!data
   const [look, setLook] = useState<Look>(FIRST_LOOK), [closet, setCloset] = useState(false)
   useEffect(() => setLook(savedLook()), [])
+  const [tour, setTour] = useState(false)
+  useEffect(() => {
+    try { if (localStorage.getItem(TOUR_KEY)) return } catch { return }
+    // wait for any New Year opening to finish first
+    const t = setInterval(() => { if (document.querySelector('.ny-intro:not([hidden]),.ny-hero,.ny-final,.ny-hush,.ny-finale')) return; clearInterval(t); setTour(true) }, 900)
+    return () => clearInterval(t)
+  }, [])
+  const endTour = () => {
+    setTour(false)
+    try { localStorage.setItem(TOUR_KEY, '1') } catch { /* private mode */ }
+    scrollTo({ top: 0, behavior: 'smooth' })
+  }
   const wear = (next: Look) => {
     setLook(next)
     pet.current?.dress(next)
@@ -110,7 +101,7 @@ export default function App() {
       const res = await fetch('/api/info?url=' + encodeURIComponent(url.trim()))
       const v = await res.json().catch(() => null) as (Info & ApiFailure) | null
       if (!res.ok || !v) throw Error(v?.error?.message || "Couldn't read that link. Try again in a moment.")
-      setData(v); feel('happy', 4000); pet.current?.jump(); pet.current?.wave(); burst(document.getElementById('face'), 34)
+      setData(v); feel('happy', 4000); pet.current?.wave()
     } catch (err) { fail(err instanceof Error ? err.message : 'Something went wrong. Try again.', 'cry') }
     setBusy(false)
   }
@@ -127,14 +118,15 @@ export default function App() {
     if (await copyText(url)) { feel('wink', 1400); flash('copy'); note('Link copied') } else note('Copy failed. Select the text and copy it.', 'close')
   }
 
-  const menu: { icon: IconName; label: string }[] = [{ icon: 'shirt', label: 'Wardrobe' }, { icon: 'paw', label: 'Change expression' }, { icon: 'music', label: 'Do a trick' }, { icon: 'bolt', label: 'How to download' }, { icon: 'trash', label: 'Clear the link' }]
-  const act = (n: number) => [openCloset, () => pet.current?.cycle(), () => pet.current?.trick(), () => document.getElementById('how')?.scrollIntoView({ behavior: 'smooth' }), () => { clear(); note('Cleared', 'trash') }][n]?.()
+  const menu: { icon: IconName; label: string }[] = [{ icon: 'shirt', label: 'Wardrobe' }, { icon: 'paw', label: 'Change expression' }, { icon: 'music', label: 'Do a trick' }, { icon: 'bolt', label: 'How to download' }, { icon: 'trash', label: 'Clear the link' }, { icon: 'spark', label: 'Show the tutorial' }]
+  const act = (n: number) => [openCloset, () => pet.current?.cycle(), () => pet.current?.trick(), () => document.getElementById('how')?.scrollIntoView({ behavior: 'smooth' }), () => { clear(); note('Cleared', 'trash') }, () => setTour(true)][n]?.()
 
   const say = msg ? msg : busy ? 'Hold on, I’m reading that link…' : hasResult ? 'Got it! Pick a quality below.' : url ? 'Looks good. Tap Download.' : 'Hi! Drop a TikTok link in my box.'
 
   return <>
     <motion.i className="progress" style={{ scaleX: bar }} />
     <Scenery />
+    <EventGate pet={pet} />
     <main>
       <header className="top">
         <a className="brand" href="/"><img src="/favicon.svg" alt="" width="42" height="42" /><span>BambooClip</span></a>
@@ -193,51 +185,15 @@ export default function App() {
       </div>
 
       <AnimatePresence mode="wait">
-        {busy && <motion.div key="sk" className="result skeleton" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: .96 }}>
-          <div className="stalk-load" aria-hidden="true">{Array.from({ length: 8 }, (_, n) => <i key={n} style={{ '--i': n } as CSSProperties} />)}</div>
-          {[52, 320, 18, 18, 76].map((h, n) => <div key={n} className="sk" style={{ height: h }} />)}
-        </motion.div>}
-        {data && <Suspense key={data.id} fallback={null}><Result v={data} feel={feel} note={note} /></Suspense>}
+        {busy && <Loading key="sk" />}
+        {data && <Suspense key={data.id} fallback={<Loading />}><Result v={data} feel={feel} note={note} /></Suspense>}
       </AnimatePresence>
 
-      <section id="how">
-        <Reveal text="How to download" />
-        <motion.ol className="steps" initial="hidden" whileInView="show" viewport={{ once: true, amount: .2 }} variants={{ show: { transition: { staggerChildren: .22 } } }}>
-          <motion.i className="stem" aria-hidden="true" variants={{ hidden: { '--grow': 0 }, show: { '--grow': 1, transition: { duration: 1.2, ease: 'easeInOut' } } }} />
-          {steps.map(([i, t, d], n) => <motion.li key={t} variants={rise}>
-            <span className="node">{n + 1}</span>
-            <div className="card spot"><span className="badge-ic"><Icon name={i} /></span><div><h3>{t}</h3><p>{d}</p></div></div>
-          </motion.li>)}
-        </motion.ol>
-      </section>
-
-      <section>
-        <Reveal text="What you can save" />
-        <motion.div className="kinds" initial="hidden" whileInView="show" viewport={{ once: true, amount: .2 }} variants={{ show: { transition: { staggerChildren: .14 } } }}>
-          {kinds.map(([i, t, d], n) => <motion.article key={t} className={`kind spot k${n}`} variants={rise} whileHover={{ y: -8 }}
-            onPointerMove={e => { if (e.pointerType !== 'mouse') return; const b = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--rx', ((e.clientY - b.y) / b.height - .5) * -9 + 'deg'); e.currentTarget.style.setProperty('--ry', ((e.clientX - b.x) / b.width - .5) * 9 + 'deg') }}
-            onPointerLeave={e => { e.currentTarget.style.setProperty('--rx', '0deg'); e.currentTarget.style.setProperty('--ry', '0deg') }}>
-            <div className="tilt"><span className="big-ic"><Icon name={i} /></span><h3>{t}</h3><p>{d}</p></div>
-          </motion.article>)}
-        </motion.div>
-      </section>
-
-      <section>
-        <Reveal text="Questions people ask" />
-        <motion.div className="faqs" initial="hidden" whileInView="show" viewport={{ once: true, amount: .2 }} variants={{ show: { transition: { staggerChildren: .09 } } }}>
-          {faq.map(([q, a], n) => <Faq key={q} q={q} a={a} open={asked === n} toggle={() => { setAsked(asked === n ? -1 : n); feel('think', 1500) }} />)}
-        </motion.div>
-      </section>
-
-      <footer>
-        <motion.img src="/favicon.svg" alt="" width="96" height="96" initial={{ y: 70 }} whileInView={{ y: 14 }} viewport={{ once: true }} transition={{ type: 'spring', bounce: .6 }} />
-        <div>
-          <p>Only save videos you made or have permission to use.</p>
-          <button type="button" onClick={() => { scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => pet.current?.wave(), 600) }}>Back to the top</button>
-        </div>
-      </footer>
+      <Below onAsk={() => feel('think', 1500)} onTop={() => { scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => pet.current?.wave(), 600) }} />
       <Wardrobe open={closet} look={look} onWear={wear} onClose={() => setCloset(false)} />
     </main>
+
+    {tour && <Suspense fallback={null}><Tour onClose={endTour} /></Suspense>}
 
     <div className="toasts" aria-live="polite">
       <AnimatePresence mode="popLayout">{toast && <motion.div key={toast.id} className="toast" initial={{ y: 60, scale: .8, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} exit={{ y: 24, opacity: 0 }} transition={{ type: 'spring', bounce: .45 }}>

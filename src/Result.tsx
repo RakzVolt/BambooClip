@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion, type Variants } from 'motion/react'
+import { AnimatePresence, motion, type Variants } from 'motion/react'
 import type { Mood } from './panda/moods'
 import type { Info } from './types'
 import { Icon, type IconName } from './ui'
@@ -9,6 +9,8 @@ import Caption from './result/Caption'
 import QualityMenu from './result/QualityMenu'
 import Stats from './result/Stats'
 import VideoPlayer from './result/VideoPlayer'
+import SaveCard from './result/SaveCard'
+import type { Choice } from './result/media'
 import './result/result.css'
 
 type Feel = (mood: Mood, ms?: number) => void
@@ -22,7 +24,8 @@ export default function Result({ v, feel, note }: { v: Info; feel: Feel; note: N
   const [view, setView] = useState<'media' | 'sound' | 'info'>('media')
   const au = v.author, name = au.name || au.id || 'TikTok', qs = v.video?.qualities || []
   const low = [...qs].reverse().find(q => !q.hevc) || v.video
-  const saved = () => { feel('love'); note('Your download is starting', 'down') }
+  const [save, setSave] = useState<{ id: number; choice?: Choice } | null>(null)
+  const saved = (choice?: Choice) => { feel('love'); setSave({ id: Date.now(), choice }) }
   useEffect(() => { const t = setTimeout(() => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 650); return () => clearTimeout(t) }, [])
   return (
     <motion.article ref={top} className="result" variants={{ show: { transition: { staggerChildren: .09 } } }} initial="hidden" animate="show" exit={{ opacity: 0, scale: .95 }}>
@@ -48,6 +51,7 @@ export default function Result({ v, feel, note }: { v: Info; feel: Feel; note: N
           <motion.div variants={rise}><Caption text={v.desc || ''} note={note} /></motion.div>
         </div>
       </div>
+      <AnimatePresence>{save && <SaveCard key={save.id} choice={save.choice} cover={v.cover?.src} onClose={() => setSave(null)} />}</AnimatePresence>
     </motion.article>
   )
 }
