@@ -10,7 +10,7 @@ use tikdl_server::security::{
     is_media_host, is_page_host, is_valid_range_header, sanitize_filename_base, to_safe_media_url,
 };
 use tikdl_server::tiktok::{
-    extract_ssr_detail, find_live, merge_hd_qualities, normalize_ssr_item, video_qualities,
+    extract_ssr_detail, find_live, normalize_ssr_item, video_qualities,
 };
 use tikdl_server::token::{decode_token, encode_token};
 use tikdl_server::{build_router, build_vercel_router, restore_vercel_path};
@@ -30,7 +30,7 @@ fn validates_allowed_hosts_and_blocks_ssrf_targets() {
     assert!(is_media_host("v16-webapp-prime.tiktok.com"));
     assert!(is_media_host("v19-webapp.tiktokcdn-us.com"));
     assert!(is_media_host("v77m.akamaized.net"));
-    assert!(is_media_host("www.tikwm.com"));
+    assert!(!is_media_host("www.tikwm.com"));
     assert!(!is_media_host("169.254.169.254"));
     assert!(!is_media_host("192.168.1.1"));
     assert!(!is_media_host("example.com"));
@@ -265,7 +265,7 @@ async fn serves_health_and_enforces_validation_and_rate_limits() {
 }
 
 #[test]
-fn infers_hd_resolution_from_gear_name_and_merges_hd_streams() {
+fn infers_hd_resolution_from_gear_name() {
     let video = json!({
         "width": 576,
         "height": 1024,
@@ -289,39 +289,6 @@ fn infers_hd_resolution_from_gear_name_and_merges_hd_streams() {
     assert_eq!(ordered[0].url, "https://v16.tiktokcdn.com/1080.mp4");
     assert_eq!(ordered[0].width, 1080);
     assert_eq!(ordered[0].height, 1920);
-
-    let ssr_576 = json!({
-        "id": "123",
-        "type": "video",
-        "video": {
-            "width": 576,
-            "height": 1024,
-            "dl": "/api/dl?t=sd&n=v",
-            "src": "/api/dl?t=sd&n=v&inline=1",
-            "qualities": [
-                { "width": 576, "height": 1024, "bitrate": 1_000_000, "codec": "h264", "size": 1_500_000, "hevc": false, "dl": "/api/dl?t=sd&n=v", "src": "/api/dl?t=sd&n=v&inline=1" }
-            ]
-        }
-    });
-    let tikwm_1080 = json!({
-        "id": "123",
-        "type": "video",
-        "video": {
-            "width": 1080,
-            "height": 1920,
-            "dl": "/api/dl?t=hd&n=v",
-            "src": "/api/dl?t=hd&n=v&inline=1",
-            "qualities": [
-                { "width": 1080, "height": 1920, "bitrate": 0, "codec": "h264", "size": 5_000_000, "hevc": false, "dl": "/api/dl?t=hd&n=v", "src": "/api/dl?t=hd&n=v&inline=1" }
-            ]
-        }
-    });
-
-    let merged = merge_hd_qualities(ssr_576, tikwm_1080);
-    assert_eq!(merged["video"]["width"], 1080);
-    assert_eq!(merged["video"]["dl"], "/api/dl?t=hd&n=v");
-    assert_eq!(merged["video"]["src"], "/api/dl?t=hd&n=v&inline=1");
-    assert_eq!(merged["video"]["qualities"].as_array().unwrap().len(), 2);
 }
 
 #[test]
@@ -368,28 +335,6 @@ async fn vercel_rewrites_reach_the_right_endpoint() {
 }
 
 #[test]
-fn never_takes_the_watermarked_copy_from_the_fallback() {
-    let data = serde_json::json!({
-        "id": "1", "play": "https://v16.tiktokcdn.com/clean.mp4", "wmplay": "https://v16.tiktokcdn.com/marked.mp4", "wm_size": 123
-    });
-    let info = tikdl_server::tiktok::normalize_tikwm_data(&data, "https://www.tiktok.com/@a/video/1");
-    assert!(info["video"]["dl"].is_string());
-    assert!(info["video"]["wm"].is_null());
-}
-
-#[test]
-fn keeps_live_photo_motion_from_the_fallback_source() {
-    let data = serde_json::json!({
-        "id": "2",
-        "images": ["https://p16.tiktokcdn.com/a.jpg", "https://p16.tiktokcdn.com/b.jpg"],
-        "live_images": ["https://v16.tiktokcdn.com/a.mp4", ""]
-    });
-    let info = tikdl_server::tiktok::normalize_tikwm_data(&data, "https://www.tiktok.com/@a/photo/2");
-    assert!(info["images"][0]["live"]["dl"].is_string());
-    assert!(info["images"][1]["live"].is_null());
-}
-
-#[test]
 fn ignores_a_download_address_that_is_only_the_clean_file_again() {
     let item = serde_json::json!({
         "id": "3",
@@ -411,27 +356,6 @@ fn takes_the_watermarked_copy_from_tiktoks_download_address() {
 }
 
 #[test]
-fn adds_live_motion_from_the_fallback_to_tiktoks_photos() {
-    let page = serde_json::json!({ "type": "photo", "images": [ { "index": 0, "live": null }, { "index": 1, "live": null } ] });
-    let fallback = serde_json::json!({ "type": "photo", "images": [ { "index": 0, "live": null }, { "index": 1, "live": { "dl": "/a", "src": "/a" } } ] });
-    let merged = merge_hd_qualities(page, fallback);
-    assert!(merged["images"][0]["live"].is_null());
-    assert_eq!(merged["images"][1]["live"]["dl"], "/a");
-}
-
-#[test]
-fn takes_a_single_live_photo_from_play_but_never_the_sound() {
-    let photo = |play: &str| serde_json::json!({
-        "id": "5", "images": ["https://p16.tiktokcdn.com/a.jpg"], "play": play,
-        "music": "https://v16.tiktokcdn.com/song.mp3"
-    });
-    let moving = tikdl_server::tiktok::normalize_tikwm_data(&photo("https://v16.tiktokcdn.com/motion.mp4"), "");
-    assert!(moving["images"][0]["live"]["dl"].is_string());
-    let silent = tikdl_server::tiktok::normalize_tikwm_data(&photo("https://v16.tiktokcdn.com/song.mp3"), "");
-    assert!(silent["images"][0]["live"].is_null());
-}
-
-#[test]
 fn keeps_the_captions_line_breaks_from_contents() {
     let item = serde_json::json!({ "id": "6", "desc": "1. Open 2. Save", "contents": [ { "desc": "1. Open" }, { "desc": "2. Save" } ] });
     let info = tikdl_server::tiktok::normalize_ssr_item(&item, "", "");
@@ -439,16 +363,34 @@ fn keeps_the_captions_line_breaks_from_contents() {
 }
 
 #[test]
-fn takes_live_motion_and_caption_lines_from_tikwm() {
-    let data = serde_json::json!({
-        "id": "7", "title": "1. Open 2. Save", "content_desc": ["1. Open", "2. Save"],
-        "images": ["https://p16.tiktokcdn-us.com/a.jpeg", "https://p16.tiktokcdn-us.com/b.jpeg"],
-        "live_images": ["https://v16m.tiktokcdn-us.com/a/?mime_type=video_mp4", "https://v16m.tiktokcdn-us.com/b/?mime_type=video_mp4"]
+fn reads_a_photo_post_through_its_video_address() {
+    let url = url::Url::parse("https://www.tiktok.com/@a/photo/123?x=1").unwrap();
+    let twin = tikdl_server::tiktok::video_twin(&url).unwrap();
+    assert_eq!(twin.path(), "/@a/video/123");
+    assert!(tikdl_server::tiktok::video_twin(&twin).is_none());
+}
+
+#[test]
+fn tikwm_only_adds_live_motion_to_tiktoks_photos() {
+    let mut info = json!({
+        "id": "7", "desc": "from tiktok", "author": { "id": "a" },
+        "images": [ { "index": 0, "src": "/s0", "live": null }, { "index": 1, "src": "/s1", "live": null } ]
     });
-    let reply = tikdl_server::tiktok::normalize_tikwm_data(&data, "");
-    assert!(reply["images"][1]["live"]["dl"].is_string());
-    let page = serde_json::json!({ "type": "photo", "desc": "1. Open 2. Save", "images": [ { "index": 1, "live": null } ] });
-    let merged = merge_hd_qualities(page, reply);
-    assert_eq!(merged["desc"], "1. Open\n2. Save");
-    assert!(merged["images"][0]["live"]["dl"].is_string());
+    let reply = json!({
+        "title": "from tikwm", "images": ["x", "y"],
+        "live_images": ["", "https://v16m.tiktokcdn-us.com/b/?mime_type=video_mp4"]
+    });
+    tikdl_server::tiktok::add_live_motion(&mut info, &reply);
+    assert!(info["images"][0]["live"].is_null());
+    assert!(info["images"][1]["live"]["dl"].is_string());
+    assert_eq!(info["desc"], "from tiktok");
+    assert_eq!(info["images"][1]["src"], "/s1");
+}
+
+#[test]
+fn takes_a_single_live_photo_from_play_but_never_the_sound() {
+    let motion = |play: &str| tikdl_server::tiktok::live_motion(
+        &json!({ "play": play, "music": "https://v16.tiktokcdn.com/song.mp3" }), 1);
+    assert!(motion("https://v16.tiktokcdn.com/motion.mp4")[0].is_some());
+    assert!(motion("https://v16.tiktokcdn.com/song.mp3")[0].is_none());
 }
