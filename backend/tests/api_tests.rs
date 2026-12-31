@@ -366,3 +366,89 @@ async fn vercel_rewrites_reach_the_right_endpoint() {
         assert_eq!(res.status(), status, "{uri}");
     }
 }
+
+#[test]
+fn never_takes_the_watermarked_copy_from_the_fallback() {
+    let data = serde_json::json!({
+        "id": "1", "play": "https://v16.tiktokcdn.com/clean.mp4", "wmplay": "https://v16.tiktokcdn.com/marked.mp4", "wm_size": 123
+    });
+    let info = tikdl_server::tiktok::normalize_tikwm_data(&data, "https://www.tiktok.com/@a/video/1");
+    assert!(info["video"]["dl"].is_string());
+    assert!(info["video"]["wm"].is_null());
+}
+
+#[test]
+fn keeps_live_photo_motion_from_the_fallback_source() {
+    let data = serde_json::json!({
+        "id": "2",
+        "images": ["https://p16.tiktokcdn.com/a.jpg", "https://p16.tiktokcdn.com/b.jpg"],
+        "live_images": ["https://v16.tiktokcdn.com/a.mp4", ""]
+    });
+    let info = tikdl_server::tiktok::normalize_tikwm_data(&data, "https://www.tiktok.com/@a/photo/2");
+    assert!(info["images"][0]["live"]["dl"].is_string());
+    assert!(info["images"][1]["live"].is_null());
+}
+
+#[test]
+fn ignores_a_download_address_that_is_only_the_clean_file_again() {
+    let item = serde_json::json!({
+        "id": "3",
+        "video": { "playAddr": "https://v16.tiktokcdn.com/same.mp4", "downloadAddr": "https://v16.tiktokcdn.com/same.mp4", "width": 1080, "height": 1920 }
+    });
+    let info = tikdl_server::tiktok::normalize_ssr_item(&item, "https://www.tiktok.com/@a/video/3", "");
+    assert!(info["video"]["wm"].is_null());
+}
+
+#[test]
+fn takes_the_watermarked_copy_from_tiktoks_download_address() {
+    let item = serde_json::json!({
+        "id": "4",
+        "video": { "playAddr": "https://v16.tiktokcdn.com/clean.mp4", "downloadAddr": "https://v16.tiktokcdn.com/marked.mp4", "width": 1080, "height": 1920 }
+    });
+    let info = tikdl_server::tiktok::normalize_ssr_item(&item, "", "https://www.tiktok.com/@a/video/4");
+    assert!(info["video"]["wm"]["dl"].is_string());
+    assert_ne!(info["video"]["wm"]["dl"], info["video"]["dl"]);
+}
+
+#[test]
+fn adds_live_motion_from_the_fallback_to_tiktoks_photos() {
+    let page = serde_json::json!({ "type": "photo", "images": [ { "index": 0, "live": null }, { "index": 1, "live": null } ] });
+    let fallback = serde_json::json!({ "type": "photo", "images": [ { "index": 0, "live": null }, { "index": 1, "live": { "dl": "/a", "src": "/a" } } ] });
+    let merged = merge_hd_qualities(page, fallback);
+    assert!(merged["images"][0]["live"].is_null());
+    assert_eq!(merged["images"][1]["live"]["dl"], "/a");
+}
+
+#[test]
+fn takes_a_single_live_photo_from_play_but_never_the_sound() {
+    let photo = |play: &str| serde_json::json!({
+        "id": "5", "images": ["https://p16.tiktokcdn.com/a.jpg"], "play": play,
+        "music": "https://v16.tiktokcdn.com/song.mp3"
+    });
+    let moving = tikdl_server::tiktok::normalize_tikwm_data(&photo("https://v16.tiktokcdn.com/motion.mp4"), "");
+    assert!(moving["images"][0]["live"]["dl"].is_string());
+    let silent = tikdl_server::tiktok::normalize_tikwm_data(&photo("https://v16.tiktokcdn.com/song.mp3"), "");
+    assert!(silent["images"][0]["live"].is_null());
+}
+
+#[test]
+fn keeps_the_captions_line_breaks_from_contents() {
+    let item = serde_json::json!({ "id": "6", "desc": "1. Open 2. Save", "contents": [ { "desc": "1. Open" }, { "desc": "2. Save" } ] });
+    let info = tikdl_server::tiktok::normalize_ssr_item(&item, "", "");
+    assert_eq!(info["desc"], "1. Open\n2. Save");
+}
+
+#[test]
+fn takes_live_motion_and_caption_lines_from_tikwm() {
+    let data = serde_json::json!({
+        "id": "7", "title": "1. Open 2. Save", "content_desc": ["1. Open", "2. Save"],
+        "images": ["https://p16.tiktokcdn-us.com/a.jpeg", "https://p16.tiktokcdn-us.com/b.jpeg"],
+        "live_images": ["https://v16m.tiktokcdn-us.com/a/?mime_type=video_mp4", "https://v16m.tiktokcdn-us.com/b/?mime_type=video_mp4"]
+    });
+    let reply = tikdl_server::tiktok::normalize_tikwm_data(&data, "");
+    assert!(reply["images"][1]["live"]["dl"].is_string());
+    let page = serde_json::json!({ "type": "photo", "desc": "1. Open 2. Save", "images": [ { "index": 1, "live": null } ] });
+    let merged = merge_hd_qualities(page, reply);
+    assert_eq!(merged["desc"], "1. Open\n2. Save");
+    assert!(merged["images"][0]["live"]["dl"].is_string());
+}
