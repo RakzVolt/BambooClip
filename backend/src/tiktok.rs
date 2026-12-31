@@ -621,6 +621,7 @@ pub fn normalize_ssr_item(item: &Value, cookie: &str, page_url: &str) -> Value {
     let caption = as_non_empty_str(item.get("desc"))
         .or_else(|| as_non_empty_str(item.get("imagePost").and_then(|p| p.get("title"))))
         .unwrap_or("");
+    let caption = with_line_breaks(item, caption);
 
     let author_avatar_url = as_non_empty_str(author_map.get("avatarLarger"))
         .or_else(|| as_non_empty_str(author_map.get("avatarMedium")))
@@ -632,9 +633,20 @@ pub fn normalize_ssr_item(item: &Value, cookie: &str, page_url: &str) -> Value {
         .or_else(|| as_non_empty_str(video_obj.get("cover")))
         .or_else(|| as_non_empty_str(video_obj.get("dynamicCover")));
 
+    // TikTok's own "save video" file is the one carrying the watermark. Its size is not stated.
+    let watermarked = first_url(video_obj.get("downloadAddr"), 0)
+        .filter(|_| video_obj.get("playAddr").is_some())
+        .and_then(|raw| to_safe_media_url(&raw))
+        // some posts repeat a playback file here, and that one carries no watermark
+        .filter(|safe| !video_qualities(video_obj).iter().any(|q| &q.url == safe))
+        .and_then(|safe| wrap_media(&safe, &format!("{base}_watermark"), cookie))
+        .map(|(dl, src)| json!({ "width": 0, "height": 0, "size": 0, "dl": dl, "src": src }))
+        .unwrap_or(Value::Null);
+
     let video_field = if images.is_empty() {
         qualities.first().map(|first| {
             json!({
+                "wm": watermarked,
                 "width": first["width"],
                 "height": first["height"],
                 "duration": num(video_obj.get("duration")),
@@ -686,6 +698,44 @@ fn to_tikwm_absolute_safe(raw: Option<&Value>) -> Option<String> {
     }
 }
 
+/// The moving half of a Live Photo. The key differs between replies, and a post with a
+/// single photo may carry it where a video would be, in `play`.
+fn tikwm_motion(data: &Value, count: usize, index: usize) -> Option<&Value> {
+    let listed = ["live_images", "live_photos", "videos"]
+        .iter()
+        .filter_map(|key| data.get(*key)?.get(index))
+        .map(|item| item.get("play").or_else(|| item.get("url")).unwrap_or(item))
+        .find(|item| item.as_str().is_some_and(|s| !s.is_empty()));
+    listed.or_else(|| {
+        let play = data.get("play").filter(|_| count == 1)?;
+        let url = play.as_str()?.to_ascii_lowercase();
+        let sound = url.contains("mime_type=audio")
+            || url.contains(".mp3")
+            || url.contains("ies-music")
+            || data.get("music") == Some(play);
+        (!sound && !url.is_empty()).then_some(play)
+    })
+}
+
+fn lines_of<'a>(list: &'a Value, line: impl Fn(&'a Value) -> Option<&'a str>) -> String {
+    let lines: Vec<&str> = list
+        .as_array()
+        .map(|list| list.iter().filter_map(line).collect())
+        .unwrap_or_default();
+    lines.join("\n").trim().to_string()
+}
+
+/// TikTok's page flattens `desc` onto one line; `contents` still has the lines apart.
+fn with_line_breaks(item: &Value, flat: &str) -> String {
+    let joined = lines_of(&item["contents"], |c| c["desc"].as_str());
+    let bare = |s: &str| s.split_whitespace().collect::<String>();
+    if joined.matches('\n').count() > flat.matches('\n').count() && bare(&joined) == bare(flat) {
+        joined
+    } else {
+        flat.to_string()
+    }
+}
+
 pub fn normalize_tikwm_data(data: &Value, page_url: &str) -> Value {
     let author = data.get("author").unwrap_or(&Value::Null);
     let music_info = data.get("music_info").unwrap_or(&Value::Null);
@@ -701,7 +751,8 @@ pub fn normalize_tikwm_data(data: &Value, page_url: &str) -> Value {
 
     let mut images: Vec<Value> = Vec::new();
     if let Some(raw_images) = data.get("images").and_then(Value::as_array) {
-        for (index, raw_url) in raw_images.iter().enumerate() {
+        for (index, raw) in raw_images.iter().enumerate() {
+            let raw_url = raw.get("url").unwrap_or(raw);
             if let Some(abs) = to_tikwm_absolute_safe(Some(raw_url)) {
                 let name = format!("{base}_{:02}", index + 1);
                 if let Some((dl, src)) = wrap_media(&abs, &name, "") {
@@ -711,7 +762,9 @@ pub fn normalize_tikwm_data(data: &Value, page_url: &str) -> Value {
                         "height": 0,
                         "dl": dl,
                         "src": src,
-                        "live": Value::Null,
+                        "live": to_tikwm_absolute_safe(tikwm_motion(data, raw_images.len(), index))
+                            .and_then(|live| wrapped_obj(&live, &format!("{name}_live"), ""))
+                            .unwrap_or(Value::Null),
                     }));
                 }
             }
@@ -780,6 +833,8 @@ pub fn normalize_tikwm_data(data: &Value, page_url: &str) -> Value {
     let video_field = if images.is_empty() {
         qualities.first().map(|first| {
             json!({
+                // only TikTok's own file counts as the watermarked copy
+                "wm": null,
                 "width": first["width"],
                 "height": first["height"],
                 "duration": num(data.get("duration")),
@@ -797,7 +852,9 @@ pub fn normalize_tikwm_data(data: &Value, page_url: &str) -> Value {
         "id": item_id,
         "type": if !images.is_empty() { "photo" } else { "video" },
         "url": page_url,
-        "desc": as_non_empty_str(data.get("title")).unwrap_or(""),
+        "desc": Some(lines_of(&data["content_desc"], Value::as_str))
+            .filter(|lines| !lines.is_empty())
+            .unwrap_or_else(|| as_non_empty_str(data.get("title")).unwrap_or("").to_string()),
         "created": num(data.get("create_time")),
         "author": {
             "id": unique_id,
@@ -959,8 +1016,9 @@ async fn fetch_tikwm_fallback(
 }
 
 const HEDGE_DELAY_MS: u64 = 1_200;
+const LIVE_WAIT_MS: u64 = 10_000;
 const HD_UPGRADE_WAIT_MS: u64 = 700;
-const PRIMARY_HD_WAIT_MS: u64 = 700;
+const PRIMARY_HD_WAIT_MS: u64 = 2_000;
 
 pub fn max_video_short_side(info: &Value) -> i64 {
     info.get("video")
@@ -977,8 +1035,35 @@ pub fn max_video_short_side(info: &Value) -> i64 {
 
 /// Promotes higher-resolution streams from `hd_source` (e.g. 1080p `hdplay`) to the top of
 /// `base["video"]["qualities"]` so both preview (`src`) and download (`dl`) use Full HD.
+/// TikTok's page usually lists a Live Photo as a plain still; the motion comes from the other source.
+fn merge_live(base: &mut Value, other: &Value) {
+    let Some(theirs) = other["images"].as_array() else {
+        return;
+    };
+    let Some(ours) = base.get_mut("images").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for image in ours.iter_mut().filter(|i| i["live"].is_null()) {
+        let same = theirs.iter().find(|o| o["index"] == image["index"]);
+        if let Some(live) = same.map(|o| &o["live"]).filter(|l| !l.is_null()) {
+            image["live"] = live.clone();
+        }
+    }
+}
+
+fn is_still_photo_post(value: &Value) -> bool {
+    value["images"]
+        .as_array()
+        .is_some_and(|list| !list.is_empty() && list.iter().all(|i| i["live"].is_null()))
+}
+
 pub fn merge_hd_qualities(mut base: Value, hd_source: Value) -> Value {
+    let breaks = |v: &Value| v["desc"].as_str().map_or(0, |d| d.matches('\n').count());
+    if breaks(&hd_source) > breaks(&base) {
+        base["desc"] = hd_source["desc"].clone();
+    }
     if base.get("type").and_then(Value::as_str) != Some("video") {
+        merge_live(&mut base, &hd_source);
         return base;
     }
 
@@ -994,6 +1079,11 @@ pub fn merge_hd_qualities(mut base: Value, hd_source: Value) -> Value {
         .into_iter()
         .filter(|q| num(q.get("width")).min(num(q.get("height"))) > base_max)
         .collect();
+
+    // the watermarked copy only ever comes from TikTok's page, which may be either side here
+    if base["video"]["wm"].is_null() && !hd_source["video"]["wm"].is_null() {
+        base["video"]["wm"] = hd_source["video"]["wm"].clone();
+    }
 
     if upgrades.is_empty() {
         return base;
@@ -1270,6 +1360,22 @@ pub async fn get_info(
                                 }
                             }
                         }
+                        // a photo post with no motion here may still be a Live Photo
+                        // until the other source has answered, "no motion" is only a guess
+                        let mut unsure = is_still_photo_post(&value);
+                        if unsure && !fallback_done {
+                            wake_for_hd.notify_one();
+                            let wait_budget = Duration::from_millis(LIVE_WAIT_MS)
+                                .min(deadline.saturating_duration_since(Instant::now()));
+                            if let Ok(Some(fb_value)) = tokio::time::timeout(wait_budget, &mut fallback_fut).await {
+                                value = merge_hd_qualities(value, fb_value);
+                                unsure = false;
+                            }
+                        }
+                        // never keep a guess: the next try may get the motion
+                        if unsure {
+                            return Ok(Bytes::from(value.to_string()));
+                        }
                         return Ok(store_cache(&value, resolved_url.as_ref()));
                     }
                     Err(err) => {
@@ -1287,17 +1393,16 @@ pub async fn get_info(
                 fallback_done = true;
                 if let Some(mut value) = fallback_res {
                     let is_video = value.get("type").and_then(Value::as_str) == Some("video");
-                    if is_video && max_video_short_side(&value) < 1080 && !primary_done {
+                    // Wait for TikTok's page too: it may be sharper, and only it has the watermarked copy.
+                    if is_video && !primary_done {
                         let wait_budget = Duration::from_millis(PRIMARY_HD_WAIT_MS)
                             .min(deadline.saturating_duration_since(Instant::now()));
                         if wait_budget > Duration::from_millis(100) {
                             if let Ok((resolved_url, Ok(primary_val))) =
                                 tokio::time::timeout(wait_budget, &mut primary_fut).await
                             {
-                                if max_video_short_side(&primary_val) > max_video_short_side(&value) {
-                                    value = merge_hd_qualities(primary_val, value);
-                                    return Ok(store_cache(&value, resolved_url.as_ref()));
-                                }
+                                value = merge_hd_qualities(primary_val, value);
+                                return Ok(store_cache(&value, resolved_url.as_ref()));
                             }
                         }
                     }
