@@ -1,5 +1,5 @@
 // The New Year landscapes. Each is painted once on a 2D canvas, so it costs nothing after that.
-export type Mood = 'day' | 'night' | 'dawn'
+export type Mood = 'day' | 'night' | 'dawn-sky' | 'dawn-land'
 
 type G = CanvasRenderingContext2D
 const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -91,39 +91,21 @@ function night(g: G, w: number, h: number, rnd: () => number) {
   water(g, rnd, w, shore, h, [[0, '#0000'], [1, '#0000']], '190,205,255', mx)
 }
 
-function dawn(g: G, w: number, h: number, rnd: () => number) {
-  const shore = h * .78, sx = w * .5, sy = h * .6
-  fill(g, 0, 0, w, shore, [[0, '#27406f'], [.35, '#6b6a9c'], [.62, '#f0957a'], [.82, '#ffc277'], [1, '#ffe6b0']])
-  for (let n = 0; n < 40; n++) { g.fillStyle = `rgba(255,255,255,${rnd() * .5})`; g.fillRect(rnd() * w, rnd() * h * .2, 1.2, 1.2) }
-  glow(g, sx, sy, Math.max(w * .5, h), '255,224,150', .75)
-  g.save(); g.translate(sx, sy)
-  for (let n = 0; n < 13; n++) {
-    const a = -Math.PI + (n + rnd() * .6) * Math.PI / 13, far = Math.max(w, h)
-    g.fillStyle = 'rgba(255,238,190,.08)'; g.beginPath(); g.moveTo(0, 0)
-    g.lineTo(Math.cos(a) * far, Math.sin(a) * far); g.lineTo(Math.cos(a + .08) * far, Math.sin(a + .08) * far); g.fill()
-  }
-  g.restore()
-  // long thin clouds lit from below
-  for (let n = 0; n < 9; n++) {
-    const x = rnd() * w, y = h * (.14 + rnd() * .34)
-    g.save(); g.translate(x, y); g.scale(5 + rnd() * 3, 1)
-    for (let k = 0; k < 5; k++) { glow(g, (rnd() - .5) * 26, rnd() * 3, 7 + rnd() * 9, '255,190,150', .5); glow(g, (rnd() - .5) * 26, -3, 6 + rnd() * 7, '130,110,160', .34) }
-    g.restore()
-  }
-  const r = Math.max(22, Math.min(46, w * .06))
-  g.fillStyle = '#fff6d8'; g.beginPath(); g.arc(sx, sy, r, 0, 7); g.fill()
+// The first morning is painted in two sheets, so the sun can rise between them.
+function dawnSky(g: G, w: number, h: number, rnd: () => number) {
+  fill(g, 0, 0, w, h, [[0, '#182a5c'], [.28, '#4d5592'], [.5, '#d9788a'], [.66, '#ffac6e'], [.78, '#ffe1a0']])
+  for (let n = 0; n < 60; n++) { g.fillStyle = `rgba(255,255,255,${rnd() * .7})`; g.fillRect(rnd() * w, rnd() * h * .24, 1.3, 1.3) }
+  glow(g, w * .5, h * .68, Math.max(w * .55, h * .8), '255,214,130', .8)
+}
+function dawnLand(g: G, w: number, h: number, rnd: () => number) {
+  const shore = h * .8
   // nearer ridges are darker and warmer, with mist lying between them
-  for (const [base, rough, color] of [[.66, .2, '#b98aa0'], [.7, .15, '#85678d'], [.74, .12, '#544a74'], [.79, .09, '#2b3558']] as const) {
+  for (const [base, rough, color] of [[.69, .16, '#b9809c'], [.73, .12, '#86618a'], [.765, .09, '#53426c'], [.8, .07, '#2b3056']] as const) {
     ridge(g, rnd, w, h * base, h * rough, shore, color)
-    fill(g, 0, h * (base - .06), w, h * .1, [[0, '#ffd9b000'], [.7, '#ffd9b059'], [1, '#ffd9b000']])
+    fill(g, 0, h * (base - .05), w, h * .08, [[0, '#ffd9b000'], [.7, '#ffd9b04d'], [1, '#ffd9b000']])
   }
-  g.strokeStyle = '#3a2b45'; g.lineWidth = 1.6; g.lineCap = 'round'
-  for (let n = 0; n < 7; n++) {
-    const x = w * (.62 + rnd() * .25), y = h * (.3 + rnd() * .14), s = 4 + rnd() * 5
-    g.beginPath(); g.moveTo(x - s, y - s * .4); g.quadraticCurveTo(x - s * .4, y - s * .5, x, y); g.quadraticCurveTo(x + s * .4, y - s * .5, x + s, y - s * .4); g.stroke()
-  }
-  water(g, rnd, w, shore, h, [[0, '#d98f7c'], [.3, '#6d5a7e'], [1, '#141f3d']], '255,232,180', sx)
-  for (const [x, tall, lean] of [[14, .72, 3], [40, .48, 4], [w - 16, .66, -3], [w - 46, .42, -5]] as const) bamboo(g, x, h, h * tall, lean, '#0d1a26')
+  water(g, rnd, w, shore, h, [[0, '#d98f7c'], [.3, '#6d5a7e'], [1, '#141f3d']], '255,232,180', w * .5)
+  for (const [x, tall, lean] of [[14, .62, 3], [40, .4, 4], [w - 16, .56, -3], [w - 46, .36, -5]] as const) bamboo(g, x, h, h * tall, lean, '#0d1a26')
 }
 
 function day(g: G, w: number, h: number, rnd: () => number) {
@@ -150,5 +132,5 @@ export function paint(canvas: HTMLCanvasElement, mood: Mood) {
   canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio)
   const g = canvas.getContext('2d')!
   g.setTransform(ratio, 0, 0, ratio, 0, 0)
-  ;({ day, night, dawn })[mood](g, w, h, seeded(mood === 'night' ? 2027 : mood === 'dawn' ? 101 : 311))
+  ;({ day, night, 'dawn-sky': dawnSky, 'dawn-land': dawnLand })[mood](g, w, h, seeded(mood === 'night' ? 2027 : mood === 'day' ? 311 : 101))
 }

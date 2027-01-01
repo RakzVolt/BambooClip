@@ -1,17 +1,10 @@
 import { useEffect } from 'react'
-import { blooms } from './burst'
-
-const COLORS = ['#ffd66b', '#ff6b8a', '#7ef0c0', '#8fd3ff']
-
-// two half-strings that take turns to shine; only their opacity moves
-const Garland = ({ half }: { half: 0 | 1 }) => <svg className={`ny-garland g${half}`} viewBox="0 0 400 34" preserveAspectRatio="none" aria-hidden="true">
-  {half === 0 && <path d="M0 4Q50 30 100 6T200 6T300 6T400 4" fill="none" stroke="#c8962f" strokeWidth="1.5" />}
-  {Array.from({ length: 10 }, (_, i) => { const n = i * 2 + half; return <circle key={n} cx={10 + n * 20} cy={[11, 18, 18, 12, 9][n % 5]} r="3.8" fill={COLORS[(n + i) % 4]} /> })}
-</svg>
+import { strings } from './velvet'
+import { Drape } from './Curtain'
 
 /** Everything that dresses the page outside the banner. */
-export default function Decor({ quiet }: { quiet: boolean }) {
-  useEffect(blooms, [])
+export default function Decor() {
+  useEffect(strings, [])
 
   // watch the frame rate; a device that struggles gets the quieter dressing
   useEffect(() => {
@@ -23,13 +16,14 @@ export default function Decor({ quiet }: { quiet: boolean }) {
       const count = (t: number) => {
         from ||= t
         if (t - from < 1500) { frames++; raf = requestAnimationFrame(count) }
-        else if (frames / (t - from) * 1000 < 42) { if (++slow >= 2) root.dataset.lite = '' }
+        else if (frames / (t - from) * 1000 < 42) { if (++slow >= 3) root.dataset.lite = '' }
         else slow = 0
       }
       raf = requestAnimationFrame(count)
     }
-    const every = setInterval(sample, 2500)
-    return () => { clearInterval(every); cancelAnimationFrame(raf); delete root.dataset.lite }
+    let every = 0
+    const wait = setTimeout(() => { every = window.setInterval(sample, 2500) }, 8000)
+    return () => { clearTimeout(wait); clearInterval(every); cancelAnimationFrame(raf); delete root.dataset.lite }
   }, [])
 
   // a card's trimming only moves while the card is on screen
@@ -42,12 +36,20 @@ export default function Decor({ quiet }: { quiet: boolean }) {
     })
     look()
     const again = setInterval(look, 1200) // cards appear later, for example with a result
-    return () => { clearInterval(again); watch.disconnect() }
+    // one slow tick swaps which bulbs shine: nothing has to be drawn in between
+    const beat = setInterval(() => {
+      if (document.hidden || document.documentElement.classList.contains('scrolling')) return
+      document.querySelectorAll('.deco.lit,.ny-garland').forEach(el => el.classList.toggle('tick'))
+    }, 900)
+    return () => { clearInterval(again); clearInterval(beat); watch.disconnect() }
   }, [])
 
   return <>
-    <Garland half={0} /><Garland half={1} />
-    {!quiet && <div className="ny-blooms" aria-hidden="true">{Array.from({ length: 6 }, (_, n) => <i key={n} />)}</div>}
-    <div className="ny-sides" aria-hidden="true">{Array.from({ length: 6 }, (_, n) => <span key={n} className="ny-lamp"><i /></span>)}</div>
+    <div className="ny-garland" aria-hidden="true"><i /><i /></div>
+    <div className="ny-wings" aria-hidden="true">
+      <Drape className="wing l" seed={9} w={220} h={900} pleat={46} />
+      <Drape className="wing r" seed={31} w={220} h={900} pleat={46} />
+      {Array.from({ length: 4 }, (_, n) => <span key={n} className="ny-lamp"><i /></span>)}
+    </div>
   </>
 }

@@ -18,4 +18,12 @@ button,.go,.a-save,.field input,summary{font-family:var(--btn)}
 *,*::before,*::after{backdrop-filter:none!important}
 /* nothing decorative loops: a page at rest should cost the browser nothing */
 .glitch,.moon::after,.chip>span{animation:none!important}
-@media (pointer:coarse),(max-width:819px){.orbit,.orbit *,.stage::before,.pet-wrap::before{animation:none!important}}
+.orbit,.orbit *,.stage::before,.pet-wrap::before{animation:none!important}
+
+/* wide, soft shadows are repainted on every scroll and are slow on laptop graphics: keep them small */
+.moon{box-shadow:0 0 0 10px #8eb69b1f,0 0 0 24px #8eb69b0f}
+.box,.result,.closet{box-shadow:0 10px 22px -12px var(--shadow)}
+.pop,.dock,.chip>span,.toast{box-shadow:0 8px 16px -8px var(--shadow)}
+.go:hover{box-shadow:-8px 4px 0 var(--cyan),8px -4px 0 var(--scarf)}
+/* the still backdrop gets its own layer, so scrolling only moves what is in front of it */
+.scenery{will-change:transform}

@@ -7,6 +7,9 @@ import { Intro, LastMoments, Finale } from './Scenes'
 import { edition, now, type Phase } from './phase'
 import Landscape from './Landscape'
 import Decor from './Decor'
+import Sunrise from './Sunrise'
+import Wishes from './Wishes'
+import { Stage } from './Curtain'
 import './event.css'
 
 const two = (n: number) => String(n).padStart(2, '0')
@@ -28,15 +31,13 @@ function Countdown({ to, label }: { to: number; label: string }) {
   </div>
 }
 
-const Lamps = () => <>{['l', 'r'].map(side => <span key={side} className={`ny-lamp ${side}`} aria-hidden="true"><i /></span>)}</>
-
 const Banner = ({ slot, children }: { slot: Element; children: ReactNode }) => createPortal(children, slot)
 
 export default function NewYear({ phase, pet }: { phase: Exclude<Phase, 'off'>; pet: RefObject<PandaApi | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null), show = useRef<ReturnType<typeof fireworks>>(null)
   const front = useRef<HTMLCanvasElement>(null), big_ = useRef<ReturnType<typeof fireworks>>(null)
   const [hero, setHero] = useState(false), [quiet, setQuiet] = useState(false)
-  const mood = phase === 'eve' || phase === 'party' ? 'night' : phase === 'day' ? 'day' : 'dawn'
+  const mood = phase === 'eve' || phase === 'party' ? 'night' : 'day'
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   // read once: the edition cannot change while its own decorations are up
   const [{ year, midnight: MIDNIGHT, morning: MORNING }] = useState(() => edition(now()))
@@ -77,11 +78,9 @@ export default function NewYear({ phase, pet }: { phase: Exclude<Phase, 'off'>; 
   useEffect(() => {
     if (before.current === 'party' && phase === 'morning') { setHero(false); setFinale(true) }
     before.current = phase
-    const key = `ny-intro-${year}-${phase}`
     // at midnight the greeting is the opening
     if (phase === 'party' && now() - MIDNIGHT < 90_000) return
     if (still || new URLSearchParams(location.search).get('event') === 'finale') return
-    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1') } catch { /* private mode */ }
     setIntro(true)
   }, [phase])
 
@@ -112,12 +111,12 @@ export default function NewYear({ phase, pet }: { phase: Exclude<Phase, 'off'>; 
 
   return <>
     {hero && !still && <canvas ref={front} className="ny-fire front" aria-hidden="true" />}
-    <Decor quiet={quiet || still} />
+    <Decor />
     {slot && <Banner slot={slot}>
       <section className={`ny-banner ${phase}`} aria-label={title}>
-        <Landscape mood={mood} />
+        {phase === 'morning' ? <Sunrise /> : <Landscape mood={mood} />}
         {sky && <canvas ref={canvas} className="ny-sky" aria-hidden="true" />}
-        <Lamps />
+        <Stage />
         <div className="ny-front">
           <div className="ny-year" aria-hidden="true">{[...String(year)].map((c, n) => <span key={n} style={{ animationDelay: `${.2 + n * .12}s` }}>{c}</span>)}</div>
           <h2>{title}</h2>
@@ -130,6 +129,7 @@ export default function NewYear({ phase, pet }: { phase: Exclude<Phase, 'off'>; 
           </div>}
         </div>
       </section>
+      {phase === 'morning' && <Wishes year={year} onRelease={() => { show.current?.launch('ring'); show.current?.launch('willow') }} />}
     </Banner>}
     {intro && !hero && second === 0 && <Intro phase={phase} year={year} onDone={() => setIntro(false)} />}
     {second > 10 && <LastMoments year={year} />}

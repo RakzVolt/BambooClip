@@ -85,7 +85,8 @@ button:hover .i-copy .move{animation:nudge .6s ease}
 .pet img{position:absolute;inset:0;width:100%;height:100%}
 /* panda-shaped skeleton, shown until the 3D model has drawn its first frame */
 .pet-sk{position:absolute;inset:0}
-.pet-sk i{position:absolute;border-radius:50%;background:linear-gradient(100deg,var(--chip) 30%,var(--p4) 50%,var(--chip) 70%) 0/300% 100%;animation:shimmer 1.2s linear infinite}
+.pet-sk i{position:absolute;border-radius:50%;background:var(--chip);animation:pulse-dim 1.1s ease-in-out infinite alternate}
+@keyframes pulse-dim{to{opacity:.45}}
 .pet-sk i:nth-child(1){left:26%;top:12%;width:16%;height:14%}
 .pet-sk i:nth-child(2){left:58%;top:12%;width:16%;height:14%}
 .pet-sk i:nth-child(3){left:27%;top:16%;width:46%;height:36%}
