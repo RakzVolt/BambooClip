@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, type Variants } from 'motion/react'
 import { Icon, Reveal, type IconName } from './ui'
+import Deco from './Deco'
 
-const rise: Variants = { hidden: {}, show: {} }
+const rise: Variants = { hidden: { opacity: 0, y: 34, scale: .96 }, show: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 120, damping: 16 } } }
 const group = (gap: number) => ({ initial: 'hidden', whileInView: 'show', viewport: { once: true, amount: .15 }, variants: { show: { transition: { staggerChildren: gap } } } }) as const
 
 const shot = {
@@ -17,7 +18,8 @@ const steps: [keyof typeof shot, string, string][] = [
 ]
 
 const Kind = ({ name, icon, title, text, children }: { name: string; icon: IconName; title: string; text: string; children: ReactNode }) =>
-  <motion.article className={`kd ${name}`} variants={rise}>
+  <motion.article className={`kd kd-${name}`} variants={rise}>
+    <Deco />
     <div className="kd-art" aria-hidden="true">{children}</div>
     <h3><Icon name={icon} />{title}</h3>
     <p>{text}</p>
@@ -39,7 +41,8 @@ export default function Below({ onAsk, onTop }: { onAsk: () => void; onTop: () =
       <Reveal text="How to download" />
       <motion.ol className="how" {...group(.18)}>
         {steps.map(([art, title, text], n) => <motion.li key={art} variants={rise}>
-          <div className={`shot ${art}`} aria-hidden="true">{shot[art]}</div>
+          <Deco />
+          <div className={`shot shot-${art}`} aria-hidden="true">{shot[art]}</div>
           <b className="how-n">{n + 1}</b>
           <h3>{title}</h3>
           <p>{text}</p>
@@ -65,14 +68,18 @@ export default function Below({ onAsk, onTop }: { onAsk: () => void; onTop: () =
     <section>
       <Reveal text="Questions people ask" />
       <motion.div className="qa" {...group(.08)}>
-        {faq.map(([icon, q, a], n) => <motion.div key={q} className={asked === n ? 'open' : ''} variants={rise}>
-          <button type="button" aria-expanded={asked === n} onClick={() => { setAsked(asked === n ? -1 : n); onAsk() }}><b><Icon name={icon} /></b><span>{q}</span><i className="plus" /></button>
-          <AnimatePresence initial={false}>{asked === n && <motion.div className="answer" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}><p>{a}</p></motion.div>}</AnimatePresence>
-        </motion.div>)}
+        {[0, 1].map(col => <div key={col} className="qa-col">
+          {faq.map(([icon, q, a], n) => n % 2 !== col ? null : <motion.div key={q} className={asked === n ? 'open' : ''} variants={rise}>
+            <Deco />
+            <button type="button" aria-expanded={asked === n} onClick={() => { setAsked(asked === n ? -1 : n); onAsk() }}><b><Icon name={icon} /></b><span>{q}</span><i className="plus" /></button>
+            <AnimatePresence initial={false}>{asked === n && <motion.div className="answer" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}><p>{a}</p></motion.div>}</AnimatePresence>
+          </motion.div>)}
+        </div>)}
       </motion.div>
     </section>
 
     <motion.footer className="grove-foot" {...group(.12)}>
+      <Deco />
       <i className="gf-moon" aria-hidden="true" />
       <svg className="gf-bamboo" viewBox="0 0 400 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         {[[14, 30], [40, 80], [70, 130], [330, 120], [362, 55], [388, 96]].map(([x, y]) => <g key={x}>

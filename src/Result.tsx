@@ -1,3 +1,4 @@
+import Deco from './Deco'
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, type Variants } from 'motion/react'
 import type { Mood } from './panda/moods'
@@ -29,6 +30,7 @@ export default function Result({ v, feel, note }: { v: Info; feel: Feel; note: N
   useEffect(() => { const t = setTimeout(() => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 650); return () => clearTimeout(t) }, [])
   return (
     <motion.article ref={top} className="result" variants={{ show: { transition: { staggerChildren: .09 } } }} initial="hidden" animate="show" exit={{ opacity: 0, scale: .95 }}>
+      <Deco />
       <motion.a variants={rise} className="who" target="_blank" rel="noreferrer" href={`https://www.tiktok.com/@${encodeURIComponent(au.id || '')}`}>
         {au.avatar ? <img className="ava" alt="" src={au.avatar.src} /> : <span className="ava">{[...name][0]}</span>}
         <span><strong>{name}{au.verified && ' ✓'}</strong><small>@{au.id}</small></span>

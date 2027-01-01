@@ -273,3 +273,4 @@ body:has(.closet){padding-bottom:46svh}
   .closet-tabs button{flex:0 0 56px}
   .closet-grid{grid-template-columns:repeat(3,1fr);align-content:start;min-height:0}
 }
+@media (max-width:340px){.brand span{font-size:19px}.brand img{width:36px;height:36px}}

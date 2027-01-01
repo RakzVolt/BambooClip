@@ -22,12 +22,12 @@ export default function QualityMenu({ video, onSaved }: { video: NonNullable<Inf
   const [probed, setProbed] = useState<{ w: number; h: number } | null>(null)
   const box = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), asked = useRef(false)
   const all = choices(video, probed)
-  // until a choice is made, take the best one that needs no re-encoding on the device
-  const quick = all.find(c => c.dl && !(c.hd && c.short < 1080)) ?? all[0]!
+  // until a choice is made, take the best file TikTok has
+  const quick = all.find(c => c.dl) ?? all[0]!
   const now = all[pick]?.dl ? all[pick]! : quick
   const [work, setWork] = useState<{ p: number } | { why: string } | null>(null)
   const job = useRef<Worker | null>(null)
-  // the HD choices always come out at 1080p or better; the others are left as they are
+  // HD files smaller than 1080p can also be enlarged here, which takes as long as the device needs
   const enlarge = now.hd && now.short < 1080
   const stop = () => { job.current?.terminate(); job.current = null; setWork(null) }
   useEffect(() => () => job.current?.terminate(), [])
@@ -75,7 +75,7 @@ export default function QualityMenu({ video, onSaved }: { video: NonNullable<Inf
       else if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); move(e.key === 'ArrowDown' ? 1 : -1) }
     }}>
       <button type="button" className="q-now" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="q-badge">{now.badge || <Icon name="video" />}</span>
+        <span className="q-badge">{(enlarge ? `${now.short}p` : now.badge) || <Icon name="video" />}</span>
         <span className="q-text"><b>{now.label}</b><small>{now.detail}</small></span>
         <motion.span className="q-chev" animate={{ rotate: open ? 180 : 0 }}><Icon name="chev" /></motion.span>
       </button>
@@ -94,14 +94,14 @@ export default function QualityMenu({ video, onSaved }: { video: NonNullable<Inf
           </div>
         </motion.div>
       )}</AnimatePresence>
-      {enlarge && <p className="q-note">Save video downloads the original right away. 1080p is enlarged on your device and takes longer; it adds pixels, not new detail.</p>}
       {busy ? <div className="q-work">
-        <div className="q-bar" role="progressbar" aria-label="Upscaling" aria-valuenow={Math.round(work.p * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ scale: `${work.p} 1` }} /></div>
+        <div className="q-bar" role="progressbar" aria-label="Making 1080p" aria-valuenow={Math.round(work.p * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ scale: `${work.p} 1` }} /></div>
         <b>{Math.round(work.p * 100)}%</b>
         <button type="button" className="mini" onClick={stop}><Icon name="close" />Cancel</button>
       </div> : <Magnet><motion.button type="button" className="go" whileTap={{ scale: .96 }} onClick={e => { grab(now.dl!); burst(e.currentTarget); onSaved(now) }}>
         <Icon name="down" /><Roll text="Save video" /></motion.button></Magnet>}
-      {enlarge && !busy && <button type="button" className="mini q-up" onClick={e => upscale(e.currentTarget)}>Make 1080p (slower)</button>}
+      {enlarge && !busy && <button type="button" className="q-up" onClick={e => upscale(e.currentTarget)}><Icon name="hd" />Make a 1080p copy instead (slower)</button>}
+      {enlarge && <p className="q-note">{busy ? 'Working on your device. Keep this tab open.' : `Save video gives you TikTok’s own file (${now.short}p) straight away. A 1080p copy has to be rebuilt on your device and adds no new detail.`}</p>}
       {work && 'why' in work && <p className="q-note bad" role="alert">{work.why}</p>}
     </div>
   )

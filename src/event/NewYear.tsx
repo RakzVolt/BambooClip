@@ -5,6 +5,8 @@ import { fireworks, type Kind } from './fireworks'
 import Midnight, { FinalCountdown } from './Midnight'
 import { Intro, LastMoments, Finale } from './Scenes'
 import { edition, now, type Phase } from './phase'
+import Landscape from './Landscape'
+import Decor from './Decor'
 import './event.css'
 
 const two = (n: number) => String(n).padStart(2, '0')
@@ -26,24 +28,15 @@ function Countdown({ to, label }: { to: number; label: string }) {
   </div>
 }
 
-function Lantern({ side }: { side: 'left' | 'right' }) {
-  return <svg className={`ny-lantern ${side}`} viewBox="0 0 60 150" aria-hidden="true">
-    <path d="M30 0v34" stroke="#c8962f" strokeWidth="2" />
-    <rect x="17" y="32" width="26" height="8" rx="3" fill="#f2c14e" />
-    <ellipse cx="30" cy="70" rx="27" ry="32" fill="#c8323c" />
-    <path d="M30 38c-22 12-22 52 0 64M30 38c22 12 22 52 0 64M30 38v64" stroke="#f2c14e" strokeWidth="1.6" fill="none" />
-    <ellipse cx="30" cy="70" rx="11" ry="17" fill="#ffd66b" opacity=".45" />
-    <rect x="17" y="100" width="26" height="8" rx="3" fill="#f2c14e" />
-    <path d="M24 108v30M30 108v38M36 108v30" stroke="#f2c14e" strokeWidth="2" strokeLinecap="round" />
-  </svg>
-}
+const Lamps = () => <>{['l', 'r'].map(side => <span key={side} className={`ny-lamp ${side}`} aria-hidden="true"><i /></span>)}</>
 
 const Banner = ({ slot, children }: { slot: Element; children: ReactNode }) => createPortal(children, slot)
 
 export default function NewYear({ phase, pet }: { phase: Exclude<Phase, 'off'>; pet: RefObject<PandaApi | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null), show = useRef<ReturnType<typeof fireworks>>(null)
+  const front = useRef<HTMLCanvasElement>(null), big_ = useRef<ReturnType<typeof fireworks>>(null)
   const [hero, setHero] = useState(false), [quiet, setQuiet] = useState(false)
-  const night = phase === 'eve' || phase === 'party'
+  const mood = phase === 'eve' || phase === 'party' ? 'night' : phase === 'day' ? 'day' : 'dawn'
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   // read once: the edition cannot change while its own decorations are up
   const [{ year, midnight: MIDNIGHT, morning: MORNING }] = useState(() => edition(now()))
@@ -57,28 +50,26 @@ export default function NewYear({ phase, pet }: { phase: Exclude<Phase, 'off'>; 
     return () => el.remove()
   }, [])
 
+  // the fireworks in the banner run all through the event
+  const sky = !still && !quiet && !!slot && !hero
   useEffect(() => {
-    if (!night || quiet || still) return
+    if (!sky) return
     const fx = fireworks(canvas.current!)
     show.current = fx
     let beat = 0
     const big: Kind[] = ['year', 'panda']
     const run = setInterval(() => {
       beat++
-      if (phase === 'eve') { if (beat % 20 === 0) fx.launch(); return }
+      if (phase !== 'party') { if (beat % (phase === 'eve' ? 6 : 4) === 0) fx.launch(); return }
       const t = (now() - MIDNIGHT) / 1000, left = (MORNING - now()) / 1000
       // grand at the start, again every five minutes and for the last minute; gentle in between
       const grand = t < 90 || t % 300 < 25 || left < 60
-      if (grand) {
-        if (t < 16) return
-        if (beat % 28 === 2) fx.launch(big[(beat / 28 | 0) % 2])
-        else if (beat % 28 > 9) { fx.launch(); if (beat % 5 === 0) fx.launch() }
-      } else if (beat % 7 === 0) fx.launch()
-      if (t > 16 && beat % 160 === 80) fx.launch(big[(beat / 160 | 0) % 2])
-    }, 400)
-    if (phase === 'party') { fx.launch(); fx.launch('willow'); fx.launch('ring') }
-    return () => { clearInterval(run); fx.stop(); show.current = null }
-  }, [phase, quiet])
+      if (beat % (grand ? 2 : 4) === 0) fx.launch()
+      if (beat % (grand ? 24 : 90) === 12) fx.launch(big[(beat / 24 | 0) % 2])
+    }, 500)
+    const first = setTimeout(() => { fx.launch('ring'); fx.launch('willow') }, 300)
+    return () => { clearInterval(run); clearTimeout(first); fx.stop(); show.current = null }
+  }, [sky, phase])
 
   // an opening the first time each part of the day is visited, and a closing when the hour is up
   const [intro, setIntro] = useState(false), [finale, setFinale] = useState(false)
@@ -110,37 +101,34 @@ export default function NewYear({ phase, pet }: { phase: Exclude<Phase, 'off'>; 
     if (!hero) return
     const cheer = () => { pet.current?.jump(); pet.current?.feel('happy', 2500) }
     cheer()
-    const hop = setInterval(cheer, 2600)
+    const hop = setInterval(cheer, 4000)
     // rockets over the greeting, once the year has turned
-    const volley = still ? [] : [1200, 1500, 1900, 2600, 3300, 4200, 5200, 6000, 6300, 6600, 8200, 9600, 10_000, 10_400, 12_500, 13_000, 13_500, 15_000, 15_500, 17_000, 17_200, 17_400, 19_000].map((ms, n) =>
-      setTimeout(() => show.current?.launch(n === 10 ? 'panda' : n % 4 === 3 ? 'willow' : n % 3 === 2 ? 'ring' : 'peony'), ms))
-    return () => { clearInterval(hop); volley.forEach(clearTimeout) }
+    const fx = still ? null : fireworks(front.current!)
+    big_.current = fx
+    const volley = !fx ? [] : [1200, 1500, 1900, 2600, 3300, 4200, 5200, 6000, 6300, 6600, 8200, 9600, 10_000, 10_400, 12_500, 13_000, 13_500, 15_000, 15_500, 17_000, 17_200, 17_400, 19_000].map((ms, n) =>
+      setTimeout(() => fx.launch(n === 10 ? 'panda' : n % 4 === 3 ? 'willow' : n % 5 === 4 ? 'palm' : n % 3 === 2 ? 'ring' : 'peony'), ms))
+    return () => { clearInterval(hop); volley.forEach(clearTimeout); fx?.stop(); big_.current = null }
   }, [hero])
 
   return <>
-    <div className="ny-sky" aria-hidden="true">
-      {night && <><i className="ny-stars" /><i className="ny-moon" />
-        <svg className="ny-city" viewBox="0 0 400 60" preserveAspectRatio="none"><path d="M0 60V38h18V22h16v20h14V12h12v30h22V28h20v18h16V8l8-6 8 6v34h20V24h24v20h14V16h18v28h16V30h22v12h16V10h14v32h20V26h22v14h18V18h16v22h18v20Z" /></svg></>}
-      {phase === 'morning' && <i className="ny-rays" />}
-    </div>
-    {night && !quiet && !still && <canvas ref={canvas} className={`ny-fire${hero ? ' front' : ''}`} aria-hidden="true" />}
-    <svg className="ny-garland" viewBox="0 0 400 34" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 4Q50 30 100 6T200 6T300 6T400 4" fill="none" stroke="#c8962f" strokeWidth="1.5" />
-      {Array.from({ length: 20 }, (_, n) => <circle key={n} cx={10 + n * 20} cy={[11, 18, 18, 12, 9][n % 5]} r="4" fill={['#ffd66b', '#ff6b8a', '#7ef0c0', '#8fd3ff'][n % 4]} style={{ animationDelay: `${(n % 4) * .4}s` }} />)}
-    </svg>
-    <div className="ny-hang"><Lantern side="left" /><Lantern side="right" /></div>
+    {hero && !still && <canvas ref={front} className="ny-fire front" aria-hidden="true" />}
+    <Decor quiet={quiet || still} />
     {slot && <Banner slot={slot}>
       <section className={`ny-banner ${phase}`} aria-label={title}>
-        <Lantern side="left" /><Lantern side="right" />
-        <div className="ny-year" aria-hidden="true">{[...String(year)].map((c, n) => <span key={n} style={{ animationDelay: `${n * .25}s` }}>{c}</span>)}</div>
-        <h2>{title}</h2>
-        <p>{line}</p>
-        {label && <Countdown to={phase === 'party' ? MORNING : MIDNIGHT} label={label} />}
-        {night && !still && <div className="ny-actions">
-          {phase === 'party' && <button type="button" onClick={() => setHero(true)}>Replay midnight</button>}
-          {!quiet && <button type="button" onClick={() => { show.current?.launch('year'); show.current?.launch(); show.current?.launch('willow') }}>Launch fireworks</button>}
-          <button type="button" className="ny-quiet" onClick={() => setQuiet(q => !q)}>{quiet ? 'Turn fireworks on' : 'Turn fireworks off'}</button>
-        </div>}
+        <Landscape mood={mood} />
+        {sky && <canvas ref={canvas} className="ny-sky" aria-hidden="true" />}
+        <Lamps />
+        <div className="ny-front">
+          <div className="ny-year" aria-hidden="true">{[...String(year)].map((c, n) => <span key={n} style={{ animationDelay: `${.2 + n * .12}s` }}>{c}</span>)}</div>
+          <h2>{title}</h2>
+          <p>{line}</p>
+          {label && <Countdown to={phase === 'party' ? MORNING : MIDNIGHT} label={label} />}
+          {!still && <div className="ny-actions">
+            {(phase === 'party' || phase === 'morning') && <button type="button" onClick={() => setHero(true)}>{phase === 'party' ? 'Replay midnight' : 'Watch midnight again'}</button>}
+            {!quiet && <button type="button" onClick={() => { show.current?.launch('year'); show.current?.launch('willow'); show.current?.launch('ring') }}>Launch fireworks</button>}
+            <button type="button" className="ny-quiet" onClick={() => setQuiet(q => !q)}>{quiet ? 'Turn fireworks on' : 'Turn fireworks off'}</button>
+          </div>}
+        </div>
       </section>
     </Banner>}
     {intro && !hero && second === 0 && <Intro phase={phase} year={year} onDone={() => setIntro(false)} />}

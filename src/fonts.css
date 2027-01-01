@@ -16,4 +16,6 @@ button,.go,.a-save,.field input,summary{font-family:var(--btn)}
 
 /* speed: live blur and endless decoration cost a phone more than they add */
 *,*::before,*::after{backdrop-filter:none!important}
-@media (pointer:coarse),(max-width:819px){.scenery :is(.sway,.drift,.fly),.orbit,.orbit *,.stage::before,.pet-wrap::before{animation:none!important}.scenery :is(.drift,.fly){display:none}}
+/* nothing decorative loops: a page at rest should cost the browser nothing */
+.glitch,.moon::after,.chip>span{animation:none!important}
+@media (pointer:coarse),(max-width:819px){.orbit,.orbit *,.stage::before,.pet-wrap::before{animation:none!important}}

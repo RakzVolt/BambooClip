@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import Landscape from './Landscape'
 import { edition, now } from './phase'
 
 export const rand = (n: number, k: number) => { const v = Math.sin(n * 91.7 + k * 47.3) * 43758.5453; return v - Math.floor(v) }
@@ -23,7 +24,7 @@ function Odometer({ year, turned }: { year: number; turned: boolean }) {
 /** The last ten seconds: a huge number inside a ring that empties once a second. */
 export function FinalCountdown({ second, year }: { second: number; year: number }) {
   return <div className="ny-final" role="alert" aria-label={`${second}`} style={{ '--heat': (11 - second) / 10 } as CSSProperties}>
-    <i className="ny-beams" /><i className="ny-heat" />
+    <Landscape mood="night" /><i className="ny-heat" />
     <div key={second}>
       <svg viewBox="0 0 200 200" aria-hidden="true">
         <circle cx="100" cy="100" r="92" className="track" />
@@ -53,11 +54,11 @@ export default function Midnight({ year, onClose }: { year: number; onClose: () 
   }, [])
 
   return <button type="button" className={`ny-hero act-${act}${turned ? ' turned' : ''}`} onClick={onClose} aria-label={`Happy New Year ${year}. Tap to close`}>
-    <i className="ny-beams" /><i className="ny-halo" />
+    <Landscape mood="night" />
     <svg className="ny-rockets" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       {[12, 30, 70, 88].map((x, n) => <path key={x} pathLength="100" style={{ animationDelay: `${n * .18}s` }} d={`M${50 + (x - 50) * .4} 104Q${x} 70 ${x} ${16 + (n % 2) * 14}`} />)}
     </svg>
-    {turned && <><i className="ny-flash" />{[0, 1, 2, 3].map(n => <i key={n} className="ny-shock" style={{ animationDelay: `${n * .24}s` }} />)}<Confetti count={80} /></>}
+    {turned && <><i className="ny-flash" />{[0, 1, 2, 3].map(n => <i key={n} className="ny-shock" style={{ animationDelay: `${n * .24}s` }} />)}<Confetti count={46} /></>}
     {act === 'greet' && <span className="ny-stage">
       <small aria-hidden="true">{[...'Happy New Year'].map((c, n) => <u key={n} style={{ animationDelay: `${.5 + n * .06}s` }}>{c === ' ' ? '\u00a0' : c}</u>)}</small>
       <Odometer year={year} turned={turned} />
@@ -71,7 +72,7 @@ export default function Midnight({ year, onClose }: { year: number; onClose: () 
     {act === 'end' && <span className="ny-stage ny-end">
       <img src="/favicon.svg" alt="" width="120" height="120" />
       <small>Enjoy your {year}</small>
-      <em>The fireworks keep going until 01:00</em>
+      <em>{now() < edition(now()).morning ? 'The fireworks keep going until 01:00' : `The first day of ${year} is yours`}</em>
     </span>}
   </button>
 }

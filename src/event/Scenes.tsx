@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Confetti } from './Midnight'
+import Landscape from './Landscape'
 import type { Phase } from './phase'
 
 /** The opening: two doors part and the night (or day) is announced. */
@@ -34,7 +35,7 @@ export function LastMoments({ year }: { year: number }) {
 export function Finale({ year, onClose }: { year: number; onClose: () => void }) {
   useEffect(() => { const t = setTimeout(onClose, 12_000); return () => clearTimeout(t) }, [])
   return <button type="button" className="ny-finale" onClick={onClose} aria-label="The show is over. Tap to close">
-    <i className="ny-beams" /><Confetti count={36} />
+    <Landscape mood="night" /><Confetti count={26} />
     <span className="ny-stage ny-end">
       <img src="/favicon.svg" alt="" width="120" height="120" />
       <small>That’s a wrap</small>

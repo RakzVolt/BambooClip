@@ -247,3 +247,6 @@
   .split .cap{max-height:none;min-height:0;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
   .split .caption ul{max-height:76px;overflow:auto;scrollbar-width:thin}
 }
+
+.q-up{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;padding:12px;border-radius:18px;border:1px dashed var(--line);color:var(--mute);font-size:14px}
+.q-up:hover{color:var(--ink);border-color:var(--cyan)}

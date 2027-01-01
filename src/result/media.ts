@@ -25,11 +25,11 @@ export function choices(video: NonNullable<Info['video']>, probed: { w: number; 
   return [
     { key: 'hd', label: 'HD No Watermark', hd: true, badge: hdTier(best ? side(best.width, best.height) : 0), dl: (best || video).dl, src: (best || video).src,
       short: best ? side(best.width, best.height) : side(video.width || 0, video.height || 0),
-      detail: !best ? 'Largest file TikTok offers' : side(best.width, best.height) < 1080 ? facts(`Original ${best.width}×${best.height}, 1080p optional`) : facts(`${best.width}×${best.height}`, codec(best), mb(best.size)) },
+      detail: !best ? 'Largest file TikTok offers' : side(best.width, best.height) < 1080 ? facts(`${best.width}×${best.height}`, mb(best.size)) : facts(`${best.width}×${best.height}`, codec(best), mb(best.size)) },
     { key: 'sd', label: 'No Watermark', hd: false, badge: std ? tier(std.width, std.height) : '', dl: (std || video).dl, short: 0,
       detail: std ? facts(std === best ? 'Same file as HD, TikTok has only one' : `${std.width}×${std.height}`, codec(std), mb(std.size)) : 'Regular file' },
     { key: 'hdwm', label: 'HD Watermark', hd: true, badge: hdTier(side(w, h)), dl: wm ? wm.dl : null, src: wm?.src, short: side(w, h),
-      detail: !wm ? 'TikTok gave no watermarked copy of this video' : !w ? 'With the TikTok logo' : side(w, h) < 1080 ? `Original ${w}×${h}, 1080p optional` : facts(`${w}×${h}`, mb(wm.size)) },
+      detail: !wm ? 'TikTok gave no watermarked copy of this video' : !w ? 'With the TikTok logo' : facts(`${w}×${h}`, mb(wm.size)) },
     { key: 'wm', label: 'Watermark', hd: false, badge: marked, dl: wm ? wm.dl : null, short: 0,
       detail: wm ? facts(w ? `${w}×${h}` : 'With the TikTok logo', mb(wm.size)) : 'TikTok gave no watermarked copy of this video' },
   ]

@@ -3,13 +3,6 @@
 .grove{position:absolute;bottom:-10px;height:92vh;width:220px;fill:var(--grove);opacity:.16}
 .grove.left{left:-30px}.grove.right{right:-30px}
 .grove .node-ring{fill:var(--p4)}
-.sway{animation:sway 9s ease-in-out infinite alternate}
-@keyframes sway{from{rotate:-1.6deg}to{rotate:1.8deg}}
-.drift{position:absolute;top:-30px;aspect-ratio:2.4;border-radius:100% 0;background:linear-gradient(120deg,#8eb69b,#235347);opacity:.45;animation:fall linear infinite}
-@keyframes fall{0%{translate:0 0;rotate:0deg}25%{translate:30px 27vh}50%{translate:-18px 54vh;rotate:220deg}75%{translate:34px 81vh}100%{translate:0 110vh;rotate:460deg}}
-.fly{position:absolute;width:4px;height:4px;border-radius:50%;background:var(--fly);box-shadow:0 0 10px 3px #8eb69b88;animation:glow ease-in-out infinite alternate}
-@keyframes glow{from{opacity:0;translate:0 0}to{opacity:.9;translate:14px -22px}}
-
 
 /* ---------- result ---------- */
 .result{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:32px;background:var(--panel);border:1px solid var(--line);border-radius:32px;padding:16px;backdrop-filter:blur(14px);box-shadow:0 30px 70px var(--shadow)}

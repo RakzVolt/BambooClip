@@ -62,7 +62,7 @@ async function run({ url, short }: Job) {
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() })
   const conversion = await Conversion.init({
     input, output,
-    video: { codec, bitrate, forceTranscode: true, process: sharpener(sw, sh, width, height), processedWidth: width, processedHeight: height },
+    video: { codec, bitrate, forceTranscode: true, hardwareAcceleration: 'prefer-hardware', process: sharpener(sw, sh, width, height), processedWidth: width, processedHeight: height },
   })
   if (!conversion.isValid) throw new Error('This video cannot be converted on this device.')
   let shown = 0
