@@ -83,9 +83,9 @@ export default function Below({ onAsk, onTop }: { onAsk: () => void; onTop: () =
       <i className="gf-moon" aria-hidden="true" />
       <svg className="gf-bamboo" viewBox="0 0 400 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         {[[14, 30], [40, 80], [70, 130], [330, 120], [362, 55], [388, 96]].map(([x, y]) => <g key={x}>
-          <path d={`M${x} 200V${y}`} stroke="#235347" strokeWidth="9" strokeLinecap="round" />
-          <path d={`M${x} 200V${y}`} stroke="#051f20" strokeWidth="9" strokeDasharray="3 33" />
-          <path d={`M${x} ${y! + 14}q18-16 34-10q-14 14-34 10M${x} ${y! + 44}q-18-14-34-6q14 13 34 6`} fill="#8eb69b" />
+          <path d={`M${x} 200V${y}`} style={{ stroke: 'var(--p3)' }} strokeWidth="9" strokeLinecap="round" />
+          <path d={`M${x} 200V${y}`} style={{ stroke: 'var(--p0)' }} strokeWidth="9" strokeDasharray="3 33" />
+          <path d={`M${x} ${y! + 14}q18-16 34-10q-14 14-34 10M${x} ${y! + 44}q-18-14-34-6q14 13 34 6`} style={{ fill: 'var(--p4)' }} />
         </g>)}
       </svg>
       <motion.img src="/favicon.svg" alt="" width="92" height="92" variants={rise} />

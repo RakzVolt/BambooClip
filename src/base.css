@@ -4,26 +4,26 @@
   color-scheme:light;
   --night:var(--p5);--ink:var(--p0);--mute:var(--p3);
   --bg:var(--p5);--bg-top:#eefaf0;--bg-end:#c5e2ca;
-  --panel:#eef9f0d9;--solid:#eef9f0;--chip:#c3e0c9;--tile:#d3ebd8;--field:#f8fdf9;--line:#051f2024;--shadow:#16383233;
+  --panel:#eef9f0d9;--solid:#eef9f0;--chip:#c3e0c9;--tile:#d3ebd8;--field:#f8fdf9;--line:color-mix(in srgb,var(--p0) 14%,transparent);--shadow:color-mix(in srgb,var(--p2) 20%,transparent);
   --cyan:var(--p3);--scarf:var(--p4);--bamboo:var(--p3);--gold:var(--p2);--done:var(--p4);--bad:#8f2d24;
-  --moon-a:#c8e5ce;--moon-b:#8eb69b;--grove:var(--p3);--fly:var(--p3);
+  --moon-a:#c8e5ce;--moon-b:var(--p4);--grove:var(--p3);--fly:var(--p3);
 }
 :root[data-theme=dark],:root[data-event=eve],:root[data-event=party]{
   color-scheme:dark;
   --night:var(--p0);--ink:var(--p5);--mute:var(--p4);
   --bg:var(--p0);--bg-top:var(--p1);--bg-end:#031415;
-  --panel:#0b2b26d9;--solid:var(--p1);--chip:var(--p2);--tile:var(--p2);--field:#041819;--line:#daf1de21;--shadow:#0007;
+  --panel:color-mix(in srgb,var(--p1) 85%,transparent);--solid:var(--p1);--chip:var(--p2);--tile:var(--p2);--field:#041819;--line:color-mix(in srgb,var(--p5) 13%,transparent);--shadow:#0007;
   --cyan:var(--p4);--scarf:var(--p3);--bamboo:var(--p4);--gold:var(--p5);--done:var(--p3);--bad:#ffb8a8;
-  --moon-a:#daf1de;--moon-b:#8eb69b;--grove:var(--p4);--fly:var(--p5);
+  --moon-a:var(--p5);--moon-b:var(--p4);--grove:var(--p4);--fly:var(--p5);
 }
 /* the same colours for the first paint, before the app has picked a theme */
 @media (prefers-color-scheme:dark){:root:not([data-theme]){
   color-scheme:dark;
   --night:var(--p0);--ink:var(--p5);--mute:var(--p4);
   --bg:var(--p0);--bg-top:var(--p1);--bg-end:#031415;
-  --panel:#0b2b26d9;--solid:var(--p1);--chip:var(--p2);--tile:var(--p2);--field:#041819;--line:#daf1de21;--shadow:#0007;
+  --panel:color-mix(in srgb,var(--p1) 85%,transparent);--solid:var(--p1);--chip:var(--p2);--tile:var(--p2);--field:#041819;--line:color-mix(in srgb,var(--p5) 13%,transparent);--shadow:#0007;
   --cyan:var(--p4);--scarf:var(--p3);--bamboo:var(--p4);--gold:var(--p5);--done:var(--p3);--bad:#ffb8a8;
-  --moon-a:#daf1de;--moon-b:#8eb69b;--grove:var(--p4);--fly:var(--p5);
+  --moon-a:var(--p5);--moon-b:var(--p4);--grove:var(--p4);--fly:var(--p5);
 }}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;scroll-padding-top:16px}
@@ -98,12 +98,12 @@ button:hover .i-copy .move{animation:nudge .6s ease}
 @keyframes fade{from{opacity:0}}
 @keyframes appear{from{opacity:0;scale:.9}}
 .hint{font-size:12.5px;color:var(--mute);position:relative;z-index:5;text-align:center;margin-top:2px}
-.moon{position:absolute;width:min(76%,330px);aspect-ratio:1;top:52px;border-radius:50%;background:radial-gradient(circle at 38% 34%,var(--moon-a),var(--moon-b));box-shadow:0 0 70px #8eb69b55,0 0 140px #23534766}
-.moon i{position:absolute;border-radius:50%;background:#23534724}
+.moon{position:absolute;width:min(76%,330px);aspect-ratio:1;top:52px;border-radius:50%;background:radial-gradient(circle at 38% 34%,var(--moon-a),var(--moon-b));box-shadow:0 0 70px color-mix(in srgb,var(--p4) 33%,transparent),0 0 140px color-mix(in srgb,var(--p3) 40%,transparent)}
+.moon i{position:absolute;border-radius:50%;background:color-mix(in srgb,var(--p3) 14%,transparent)}
 .moon i:nth-child(1){width:18%;height:18%;left:16%;top:22%}
 .moon i:nth-child(2){width:10%;height:10%;right:14%;top:46%}
 .moon i:nth-child(3){width:13%;height:13%;left:24%;bottom:18%}
-.moon::after{content:"";position:absolute;inset:-9%;border-radius:50%;border:1.5px dashed #8eb69b88;animation:spin 60s linear infinite}
+.moon::after{content:"";position:absolute;inset:-9%;border-radius:50%;border:1.5px dashed color-mix(in srgb,var(--p4) 53%,transparent);animation:spin 60s linear infinite}
 @keyframes spin{to{rotate:360deg}}
 .bubble{position:absolute;top:8px;z-index:4;max-width:min(92%,340px);background:var(--ink);color:var(--night);font-weight:700;font-size:15px;line-height:1.4;padding:12px 18px;border-radius:22px;box-shadow:-4px 3px 0 var(--cyan),4px -3px 0 var(--scarf);text-align:center}
 .bubble::after{content:"";position:absolute;left:50%;bottom:-8px;width:18px;height:18px;background:var(--ink);rotate:45deg;translate:-50% 0;border-radius:0 0 5px 0}
@@ -122,7 +122,7 @@ button:hover .i-copy .move{animation:nudge .6s ease}
 .intro{min-width:0;position:relative;z-index:5}
 h1{font-size:clamp(29px,8.6vw,58px);line-height:1.12;letter-spacing:-.04em;font-weight:800;perspective:600px;text-align:center}
 .glitch{display:block;animation:glitch 6s steps(1) infinite}
-@keyframes glitch{0%,91%,100%{text-shadow:-2px 0 0 #8eb69b66,2px 0 0 #23534766}92%{text-shadow:-7px 0 0 var(--cyan),7px 0 0 var(--scarf);translate:3px 0}94%{text-shadow:6px 1px 0 var(--cyan),-6px -1px 0 var(--scarf);translate:-3px 0}96%{text-shadow:-4px 0 0 var(--cyan),4px 0 0 var(--scarf);translate:0}}
+@keyframes glitch{0%,91%,100%{text-shadow:-2px 0 0 color-mix(in srgb,var(--p4) 40%,transparent),2px 0 0 color-mix(in srgb,var(--p3) 40%,transparent)}92%{text-shadow:-7px 0 0 var(--cyan),7px 0 0 var(--scarf);translate:3px 0}94%{text-shadow:6px 1px 0 var(--cyan),-6px -1px 0 var(--scarf);translate:-3px 0}96%{text-shadow:-4px 0 0 var(--cyan),4px 0 0 var(--scarf);translate:0}}
 .word{display:inline-block;white-space:nowrap}
 .ch{display:inline-block;transform-origin:50% 100%}
 .ch b{display:inline-block;font-weight:inherit;transition:translate .25s cubic-bezier(.34,2,.64,1),color .2s,font-weight .25s,rotate .25s}
@@ -135,12 +135,12 @@ h1{font-size:clamp(29px,8.6vw,58px);line-height:1.12;letter-spacing:-.04em;font-
 
 /* ---------- link box ---------- */
 .spot{position:relative;isolation:isolate}
-.spot::before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),#8eb69b38,transparent 70%);opacity:0;transition:opacity .3s;pointer-events:none;z-index:-1}
+.spot::before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--p4) 22%,transparent),transparent 70%);opacity:0;transition:opacity .3s;pointer-events:none;z-index:-1}
 .spot:hover::before{opacity:1}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:30px;padding:12px;display:grid;gap:10px;backdrop-filter:blur(14px);box-shadow:0 24px 60px var(--shadow)}
 .field{display:flex;align-items:center;gap:12px;min-height:62px;padding:0 10px 0 18px;border-radius:20px;background:var(--field);border:2px solid transparent;transition:border-color .25s,box-shadow .25s}
 .field>.i-link{color:var(--cyan)}
-.field:focus-within{border-color:var(--cyan);box-shadow:-5px 0 22px -4px #8eb69b99,5px 0 22px -4px #23534799}
+.field:focus-within{border-color:var(--cyan);box-shadow:-5px 0 22px -4px color-mix(in srgb,var(--p4) 60%,transparent),5px 0 22px -4px color-mix(in srgb,var(--p3) 60%,transparent)}
 .field:focus-within>.i-link{animation:swing .7s ease}
 .field.bad{border-color:var(--scarf)}
 .field input{flex:1;min-width:0;height:56px;background:none;border:0;outline:0;color:var(--ink);font:inherit;text-overflow:ellipsis}
@@ -157,7 +157,7 @@ h1{font-size:clamp(29px,8.6vw,58px);line-height:1.12;letter-spacing:-.04em;font-
 .magnet{display:grid}
 .go{position:relative;overflow:hidden;display:flex;justify-content:center;align-items:center;gap:12px;width:100%;height:68px;border-radius:24px;background:var(--ink);color:var(--night);font-family:var(--display);font-size:17px;font-weight:700;box-shadow:-5px 0 0 var(--cyan),5px 0 0 var(--scarf);margin:0;transition:box-shadow .25s,background .25s}
 .go:hover{box-shadow:-8px 4px 0 var(--cyan),8px -4px 0 var(--scarf),0 18px 40px var(--shadow)}
-.go::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 38%,#8eb69b66 48%,#23534766 56%,transparent 66%);translate:-110% 0;transition:translate .7s}
+.go::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 38%,color-mix(in srgb,var(--p4) 40%,transparent) 48%,color-mix(in srgb,var(--p3) 40%,transparent) 56%,transparent 66%);translate:-110% 0;transition:translate .7s}
 .go:hover::after{translate:110% 0}
 .go:disabled{cursor:wait}
 .box .magnet{padding:0 6px}

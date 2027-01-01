@@ -6,7 +6,7 @@ type Rocket = { x: number; y: number; vx: number; vy: number; fuse: number; kind
 export type Kind = 'peony' | 'ring' | 'willow' | 'palm' | 'panda' | 'year'
 
 // gold, rose, jade, ice, white, amber, violet
-const HUES = ['#ffc94d', '#ff4f74', '#3ff0a8', '#59b8ff', '#eef4ff', '#ff8a2a', '#b98cff']
+const HUES = ['#ffc94d', '#ff4f74', '#ff4d5e', '#59b8ff', '#eef4ff', '#ff8a2a', '#b98cff']
 const GOLD = 0, WHITE = 4
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 const any = () => Math.random() * HUES.length | 0

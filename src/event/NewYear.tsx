@@ -101,12 +101,10 @@ export default function NewYear({ phase, pet }: { phase: Exclude<Phase, 'off'>; 
     const cheer = () => { pet.current?.jump(); pet.current?.feel('happy', 2500) }
     cheer()
     const hop = setInterval(cheer, 4000)
-    // rockets over the greeting, once the year has turned
+    // rockets over the greeting; each scene says when
     const fx = still ? null : fireworks(front.current!)
     big_.current = fx
-    const volley = !fx ? [] : [1200, 1500, 1900, 2600, 3300, 4200, 5200, 6000, 6300, 6600, 8200, 9600, 10_000, 10_400, 12_500, 13_000, 13_500, 15_000, 15_500, 17_000, 17_200, 17_400, 19_000].map((ms, n) =>
-      setTimeout(() => fx.launch(n === 10 ? 'panda' : n % 4 === 3 ? 'willow' : n % 5 === 4 ? 'palm' : n % 3 === 2 ? 'ring' : 'peony'), ms))
-    return () => { clearInterval(hop); volley.forEach(clearTimeout); fx?.stop(); big_.current = null }
+    return () => { clearInterval(hop); fx?.stop(); big_.current = null }
   }, [hero])
 
   return <>
@@ -134,7 +132,7 @@ export default function NewYear({ phase, pet }: { phase: Exclude<Phase, 'off'>; 
     {intro && !hero && second === 0 && <Intro phase={phase} year={year} onDone={() => setIntro(false)} />}
     {second > 10 && <LastMoments year={year} />}
     {second > 0 && second <= 10 && <FinalCountdown second={second} year={year} />}
-    {hero && <Midnight year={year} onClose={() => setHero(false)} />}
+    {hero && <Midnight year={year} onClose={() => setHero(false)} onBoom={kind => big_.current?.launch(kind)} />}
     {finale && <Finale year={year} onClose={() => setFinale(false)} />}
   </>
 }

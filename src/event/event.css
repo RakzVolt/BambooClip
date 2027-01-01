@@ -31,7 +31,7 @@
 .ny-actions .ny-quiet{color:#fff8e6;background:#04091acc;border:1px solid #ffe7ac66}
 @media (min-width:900px){.ny-banner{min-height:450px}.ny-front{padding-top:30px}}
 
-.ny-hero,.ny-final{position:fixed;inset:0;border:0;padding:0;z-index:60;width:100%;display:grid;place-items:center;align-content:center;overflow:hidden;color:#fff8e6;background:radial-gradient(circle at 50% 45%,#1d5446,#062226 55%,#010a0b);animation:ny-in .5s ease-out}
+.ny-hero,.ny-final{position:fixed;inset:0;border:0;padding:0;z-index:60;width:100%;display:grid;place-items:center;align-content:center;overflow:hidden;color:#fff8e6;background:radial-gradient(circle at 50% 45%,#8e1426,#22040a 55%,#010a0b);animation:ny-in .5s ease-out}
 .ny-final>div{position:relative;width:min(78vw,56vh);aspect-ratio:1;display:grid;place-items:center}
 .ny-final svg{position:absolute;inset:0;rotate:-90deg;fill:none}
 .ny-final svg path{stroke:#ffd66b;stroke-width:1.2;opacity:.6}
@@ -75,7 +75,7 @@
 @media (prefers-reduced-motion:reduce){.ny-year span,.ny-hero,.ny-hero *,.ny-final,.ny-final *,.ny-count b{animation:none!important;transition:none!important}.ny-flash,.ny-shock,.ny-confetti{display:none}.ny-stage *{opacity:1!important;stroke-dashoffset:0!important}}
 
 /* the hush before the count */
-.ny-hush{position:fixed;inset:0;z-index:60;display:grid;place-content:center;justify-items:center;background:radial-gradient(circle at 50% 50%,#0b2b26,#010708 70%);color:#fff8e6;text-align:center;padding:24px;animation:ny-in 1s}
+.ny-hush{position:fixed;inset:0;z-index:60;display:grid;place-content:center;justify-items:center;background:radial-gradient(circle at 50% 50%,#4a0a14,#010708 70%);color:#fff8e6;text-align:center;padding:24px;animation:ny-in 1s}
 .ny-hush span{grid-area:1/1;font:700 clamp(32px,9vw,64px) 'Caveat',cursive;opacity:0;animation:ny-breathe 3s ease-in-out forwards}
 .ny-hush span+span{animation-delay:3s;color:var(--ny-gold)}
 @keyframes ny-breathe{0%{opacity:0;scale:.9}25%,75%{opacity:1}100%{opacity:0;scale:1.08}}
@@ -105,7 +105,7 @@
 .turned .ny-end em{opacity:1;animation:ny-up .7s .9s both}
 /* the curtain closes onto the site */
 .ny-hero.act-end{animation:ny-iris 1.4s 3.6s cubic-bezier(.7,0,.3,1) forwards}
-.ny-finale{position:fixed;inset:0;z-index:62;width:100%;display:grid;place-content:center;justify-items:center;overflow:hidden;color:#fff8e6;background:radial-gradient(circle at 50% 45%,#1d5446,#062226 55%,#010a0b);animation:ny-in .8s,ny-iris 1.4s 10.6s cubic-bezier(.7,0,.3,1) forwards}
+.ny-finale{position:fixed;inset:0;z-index:62;width:100%;display:grid;place-content:center;justify-items:center;overflow:hidden;color:#fff8e6;background:radial-gradient(circle at 50% 45%,#8e1426,#22040a 55%,#010a0b);animation:ny-in .8s,ny-iris 1.4s 10.6s cubic-bezier(.7,0,.3,1) forwards}
 @keyframes ny-iris{from{clip-path:circle(120% at 50% 45%)}to{clip-path:circle(0 at 50% 45%)}}
 @media (prefers-reduced-motion:reduce){.ny-finale *,.ny-wishes span{animation:none!important;opacity:1!important}.ny-wishes span{grid-area:auto;font-size:24px}.ny-rockets,.ny-spark{display:none}}
 .ny-intro{pointer-events:auto}
@@ -292,3 +292,93 @@
 :root[data-event] .qa button>b{color:#a3132a}
 :root[data-event] .a-save,:root[data-event] .tool{border-color:var(--gold-line)}
 .ny-curtain .medal img{border-radius:50%;width:124px;height:124px;object-fit:cover}
+
+/* no green while the event is on: the site's six greens become six reds and golds */
+:root[data-event]{--p0:#2a0509;--p1:#4a0a14;--p2:#6d0f1d;--p3:#a3132a;--p4:#eeb873;--p5:#fff0d8;--bg-top:#fff4de;--bg-end:#ffe2bd;--moon-a:#e8485a;--moon-b:#8e0f22;--done:#eeb873}
+:root[data-event][data-theme=dark],:root[data-event=eve],:root[data-event=party]{--bg-top:#2a060d;--bg-end:#0d0206;--cyan:var(--p4);--bamboo:var(--p4);--grove:var(--p3)}
+:root[data-event] .moon{box-shadow:0 0 0 4px #e2ab3f,0 0 0 14px #c8102e33,0 0 0 28px #c8102e17}
+:root[data-event] .moon::after{border-color:#e2ab3f}
+:root[data-event] .moon i{background:#4a061038}
+:root[data-event] :is(.brand img,.grove-foot img){filter:hue-rotate(205deg) saturate(1.5)}
+:root[data-event] .progress{background:linear-gradient(90deg,#c8102e,#ffd66b)}
+
+/* ── midnight, on stage ── */
+.mn{position:fixed;inset:0;z-index:60;width:100%;border:0;padding:0;overflow:hidden;color:#fff3d6;background:#0a1736;text-align:center}
+.mn .ny-land{position:absolute;inset:0;width:100%;height:100%}
+.mn-half{position:absolute;top:0;width:51%;height:100%;z-index:3;pointer-events:none}
+.mn-half.l{left:0;transform-origin:0 0;--k:-2deg;--x:-2%}.mn-half.r{right:0;transform-origin:100% 0;--k:2deg;--x:2%}
+.mn-top{position:absolute;left:0;top:0;width:100%;height:clamp(76px,13vh,130px);z-index:4;pointer-events:none}
+
+.mn-count{display:grid;place-content:center;justify-items:center;gap:26px;z-index:60}
+.mn-show>.mn-count{position:absolute}
+.mn-spot{position:absolute;inset:0;z-index:4;background:radial-gradient(circle at 50% 46%,#ffe2a066,#ffb34722 30%,#0000 55%,#0008);pointer-events:none}
+.mn-medal{position:relative;z-index:5;width:min(68vw,44vh);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff6d0,#f4c65a 55%,#a8741c);box-shadow:0 0 0 10px #6d0716,0 0 0 15px #e2ab3f,0 24px 60px #000a;animation:mn-beat .5s cubic-bezier(.2,1.7,.4,1)}
+.mn-medal svg{position:absolute;inset:0;width:100%;height:100%;rotate:-90deg;fill:none}
+.mn-medal .track{stroke:#6d071633;stroke-width:6}
+.mn-medal .ring{stroke:#a3132a;stroke-width:6;stroke-linecap:round;stroke-dasharray:100;animation:mn-drain 1s linear forwards}
+.mn-medal b{font:400 min(34vw,22vh)/1 'Dela Gothic One',system-ui,sans-serif;color:#6d0716;text-shadow:0 3px 0 #fff0b8}
+@keyframes mn-beat{from{scale:1.18}}
+@keyframes mn-drain{to{stroke-dashoffset:100}}
+.mn-count p{position:relative;z-index:5;font:700 clamp(30px,8vw,48px) 'Caveat',cursive;text-shadow:0 3px 10px #000}
+
+/* the curtain parts, waits at the sides, and comes back for the goodbye */
+.mn-show:not(.act-count)>.mn-half{animation:mn-open 2.2s .2s cubic-bezier(.6,0,.25,1) forwards}
+.mn-show.act-finale>.mn-half{animation:mn-close 2s 7s cubic-bezier(.6,0,.25,1) both}
+@keyframes mn-open{35%{transform:scaleX(.7) skewX(var(--k))}100%{transform:translateX(var(--x)) scaleX(.14) skewX(0)}}
+@keyframes mn-close{from{transform:translateX(var(--x)) scaleX(.14)}65%{transform:scaleX(.74) skewX(var(--k))}to{transform:none}}
+
+.mn-rays{position:absolute;left:50%;top:46%;width:180vmax;height:180vmax;margin:-90vmax;border-radius:50%;z-index:1;background:repeating-conic-gradient(#ffd66b2b 0 6deg,#ffd66b00 6deg 18deg);-webkit-mask:radial-gradient(circle,#000,#0000 55%);mask:radial-gradient(circle,#000,#0000 55%);animation:mn-rays 40s linear infinite}
+@keyframes mn-rays{to{rotate:360deg}}
+.mn-beam{position:absolute;bottom:-10%;width:34vw;height:120%;z-index:1;transform-origin:50% 100%;background:linear-gradient(0deg,#ffe9a855,#ffe9a800 85%);clip-path:polygon(46% 100%,54% 100%,100% 0,0 0);animation:mn-sweep 4s ease-in-out infinite alternate}
+.mn-beam.l{left:-6%}.mn-beam.r{right:-6%;animation-delay:-4s}
+@keyframes mn-sweep{from{rotate:-24deg}to{rotate:24deg}}
+.mn .ny-confetti{z-index:2}
+.mn-scene{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:clamp(10px,2.4vh,22px);padding:90px 11% 56px;text-shadow:0 4px 14px #000c;perspective:900px}
+.mn-scene u{text-decoration:none;display:inline-block}
+.mn-word{display:inline-block;white-space:nowrap;margin-inline:.16em}
+.mn-ribbon,.mn-title{display:block;font:400 clamp(24px,6.4vw,56px)/1.25 'Dela Gothic One',system-ui,sans-serif;color:#fff3d6;text-shadow:0 3px 0 #4a0610,0 8px 18px #000}
+.mn-ribbon{padding:8px clamp(14px,4vw,40px);background:linear-gradient(180deg,#d01c34,#8e0b20);border-block:3px solid #ffd66b;border-radius:6px;box-shadow:0 14px 30px -10px #000}
+.mn-year{display:flex;justify-content:center;font:400 clamp(72px,min(24vw,28vh),260px)/1.05 'Dela Gothic One',system-ui,sans-serif}
+.mn-year u{color:#ffe29a;text-shadow:0 2px 0 #e5b048,0 4px 0 #c28a2a,0 6px 0 #9a6516,0 8px 0 #74470a,0 20px 40px #000c}
+.mn-scene em{font:700 clamp(23px,6vw,40px)/1.2 'Caveat',cursive;font-style:normal}
+.mn-flash{position:absolute;inset:0;background:#fff6d6;pointer-events:none}
+.mn-ring{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px;border-radius:50%;border:5px solid #ffd66b;pointer-events:none}
+.mn-shot{position:absolute;bottom:0;width:9px;height:15px;border-radius:2px;pointer-events:none}
+.mn-reel{display:flex;flex-direction:column;gap:10px;width:130%;flex:none;overflow:hidden;padding:8px 0}
+.mn-reel>span{display:flex;gap:10px;width:max-content}
+.mn-reel b{width:78px;padding:22px 0 14px;border-radius:12px;font:400 20px 'Dela Gothic One',system-ui,sans-serif;color:#6d0716;text-shadow:none;background:linear-gradient(180deg,#c8102e 0 26%,#fff5dc 26%);border:2px solid #e2ab3f}
+.mn-tally{display:grid;justify-items:center;line-height:1.1}
+.mn-tally b{font:400 clamp(36px,min(11vw,7vh),72px)/1.1 'Dela Gothic One',system-ui,sans-serif;color:#ffe29a;font-variant-numeric:tabular-nums}
+.mn-tally i{font:700 clamp(20px,5vw,30px) 'Caveat',cursive;font-style:normal}
+.mn-cal{position:relative;width:min(66vw,40vh);height:min(72vw,44vh);text-shadow:none;color:#4a0610}
+.mn-page{position:absolute;inset:0;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;align-items:center;border-radius:24px;overflow:hidden;background:#fff6e0;border:4px solid #e2ab3f;box-shadow:0 30px 50px -15px #000;transform-origin:10% 0}
+.mn-page b{justify-self:stretch;padding:12px;background:linear-gradient(180deg,#d01c34,#8e0b20);color:#fff3d6;font:400 clamp(22px,6vw,40px) 'Dela Gothic One',system-ui,sans-serif}
+.mn-page strong{font:400 min(30vw,19vh)/1 'Dela Gothic One',system-ui,sans-serif;color:#a3132a}
+.mn-page i{padding-bottom:14px;font:700 clamp(21px,5.6vw,34px) 'Caveat',cursive;font-style:normal}
+.mn-scene.lanterns .mn-title{position:relative;z-index:2}
+.mn-lamp{position:absolute;top:0;width:clamp(52px,min(17vw,10vh),100px);aspect-ratio:3/4;display:grid;place-items:center;border-radius:46% 46% 30% 30%;background:radial-gradient(ellipse at 50% 85%,#fff3b0,#ff9f43 45%,#c8102e);box-shadow:0 0 30px 6px #ff9f4366}
+.mn-lamp::after{content:"";position:absolute;bottom:-9px;width:46%;height:9px;border-radius:0 0 8px 8px;background:#e2ab3f}
+.mn-lamp b{font:700 clamp(17px,4.6vw,27px) 'Caveat',cursive;color:#fff8e6}
+.mn-scene.lanterns{justify-content:flex-end;padding-bottom:9vh}
+.mn-cards{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
+.mn-card{display:grid;gap:4px;width:min(100%,520px);padding:16px 18px;border-radius:18px;color:#4a0610;text-shadow:none;background:linear-gradient(180deg,#fff9e8,#ffe5b0);border:3px solid #c9932f;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 5px #a3132a,0 16px 30px -12px #000}
+.mn-card b{font:400 clamp(19px,5vw,30px) 'Dela Gothic One',system-ui,sans-serif;color:#a3132a}
+.mn-card i{font:700 clamp(19px,5vw,27px)/1.15 'Caveat',cursive;font-style:normal}
+.mn-orbit{--r:min(31vw,22vh,230px);position:relative;flex:none;display:grid;place-items:center;width:calc(var(--r)*2 + 60px);height:calc(var(--r)*2 + 60px)}
+.mn-orbit>img{width:calc(var(--r)*1.15);height:calc(var(--r)*1.15);border-radius:50%;box-shadow:0 0 0 5px #6d0716,0 0 0 10px #e2ab3f,0 0 60px #ffd66b88}
+.mn-orbit>span,.mn-orbit>span>span{position:absolute;inset:0;display:flex;justify-content:center;align-items:flex-start}
+.mn-orbit b{display:grid;place-items:center;width:clamp(44px,11vw,60px);height:clamp(44px,11vw,60px);border-radius:50%;font:400 clamp(12px,3.2vw,17px) 'Dela Gothic One',system-ui,sans-serif;color:#6d0716;text-shadow:none;background:radial-gradient(circle at 35% 30%,#fff6d0,#f4c65a 60%,#a8741c);box-shadow:0 0 0 3px #6d0716}
+.mn-hero{flex:none;width:min(36vw,22vh);height:min(36vw,22vh);border-radius:50%;box-shadow:0 0 0 5px #6d0716,0 0 0 10px #e2ab3f,0 0 70px #ffd66baa}
+.mn-dots{position:absolute;z-index:5;left:14%;right:14%;bottom:18px;display:flex;gap:6px}
+.mn-dots i{flex:1;height:5px;border-radius:5px;background:#fff3;overflow:hidden}
+.mn-dots .done{background:#ffd66b}
+.mn-dots u{display:block;height:100%;background:#ffd66b;transform:scaleX(0);transform-origin:0 50%}
+.mn-dots .on u{animation-name:mn-fill;animation-timing-function:linear;animation-fill-mode:forwards}
+@keyframes mn-fill{to{transform:scaleX(1)}}
+.mn-close{position:absolute;z-index:70;right:12px;bottom:34px;padding:7px 14px;border-radius:99px;border:1.5px solid #e2ab3f;background:#4a0610cc;color:#fff3d6;font:600 13px system-ui,sans-serif;cursor:pointer}
+@media (min-width:900px){.mn-cards{flex-direction:row;justify-content:center;align-items:stretch}.mn-card{width:min(22vw,300px);align-content:center;min-height:210px}.mn-reel b{width:110px;font-size:28px}}
+:root[data-lite] :is(.mn-rays,.mn-beam){animation:none}
+:root[data-lite] :is(.mn-beam,.mn-shot:nth-of-type(3n)){display:none}
+@media (prefers-reduced-motion:reduce){.mn-half,.mn-rays,.mn-beam,.mn-shot{display:none}}
+.mn-tallies{display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.6vh,18px)}
+@media (min-width:900px){.mn-tallies{flex-direction:row;gap:6vw}}

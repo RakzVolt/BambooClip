@@ -20,7 +20,7 @@ export function Intro({ phase, year, onDone }: { phase: Phase; year: number; onD
     <Drape className="half r" seed={23} />
     <Valance className="top" />
     <span className="crest">
-      <i className="medal"><img src="/favicon.svg" alt="" width="120" height="120" /></i>
+      <i className="medal"><img src="/favicon-red.svg" alt="" width="120" height="120" /></i>
       <b>{big}</b>
       <em>{small}</em>
     </span>
@@ -42,7 +42,7 @@ export function Finale({ year, onClose }: { year: number; onClose: () => void })
     <Sunrise /><Confetti count={26} />
     <Drape className="edge l" seed={5} w={300} /><Drape className="edge r" seed={23} w={300} /><Valance className="top" />
     <span className="ny-stage ny-end">
-      <img src="/favicon.svg" alt="" width="120" height="120" />
+      <img src="/favicon-red.svg" alt="" width="120" height="120" />
       <small>That’s a wrap</small>
       <em>Now comes the first sunrise of {year}</em>
       <em>The fireworks return on 31 December {year}</em>

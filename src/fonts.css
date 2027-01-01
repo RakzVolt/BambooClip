@@ -21,7 +21,7 @@ button,.go,.a-save,.field input,summary{font-family:var(--btn)}
 .orbit,.orbit *,.stage::before,.pet-wrap::before{animation:none!important}
 
 /* wide, soft shadows are repainted on every scroll and are slow on laptop graphics: keep them small */
-.moon{box-shadow:0 0 0 10px #8eb69b1f,0 0 0 24px #8eb69b0f}
+.moon{box-shadow:0 0 0 10px color-mix(in srgb,var(--p4) 12%,transparent),0 0 0 24px color-mix(in srgb,var(--p4) 6%,transparent)}
 .box,.result,.closet{box-shadow:0 10px 22px -12px var(--shadow)}
 .pop,.dock,.chip>span,.toast{box-shadow:0 8px 16px -8px var(--shadow)}
 .go:hover{box-shadow:-8px 4px 0 var(--cyan),8px -4px 0 var(--scarf)}

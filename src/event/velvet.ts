@@ -67,7 +67,7 @@ const url = (w: number, h: number, body: string) => `url("data:image/svg+xml,${e
 /** One length of string lights as a tile: the wire is a curve and each bulb is placed on it. */
 function strand(w: number, sag: number, r: number) {
   const h = Math.ceil(sag + r * 5), at = (t: number) => [t * w, 2 + 4 * sag * t * (1 - t)] as const
-  const bulbs = [.125, .375, .625, .875].map(at), colors = ['#ffcc3d', '#ff4f66', '#3fd9a0', '#ffcc3d']
+  const bulbs = [.125, .375, .625, .875].map(at), colors = ['#ffcc3d', '#ff4f66', '#ff9f43', '#ffcc3d']
   let base = `<path d='M0 2Q${w / 2} ${2 + sag * 2} ${w} 2' fill='none' stroke='#8a6420' stroke-width='1.6'/>`
   const glow = ['', '']
   bulbs.forEach(([x, y], i) => {

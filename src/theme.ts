@@ -13,7 +13,7 @@ function saved(): Theme | null {
 
 export function applyTheme(theme: Theme, remember = false) {
   document.documentElement.dataset.theme = theme
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'dark' ? '#051f20' : '#daf1de')
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', document.documentElement.dataset.event ? '#4a0610' : theme === 'dark' ? '#051f20' : '#daf1de')
   if (remember) try { localStorage.setItem(KEY, theme) } catch { /* private mode */ }
 }
 

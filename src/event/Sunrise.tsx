@@ -9,7 +9,7 @@ const Balloon = () => <svg viewBox="0 0 100 150">
   <path d="M50 4C22 4 6 25 6 49c0 26 24 40 34 56h20c10-16 34-30 34-56C94 25 78 4 50 4Z" fill="#d6283a" />
   <path d="M50 4C36 4 27 25 27 49c0 27 11 41 18 56h10c7-15 18-29 18-56C73 25 64 4 50 4Z" fill="#ffd66b" />
   <path d="M50 4c-6 0-9 21-9 45 0 27 4 41 7 56h4c3-15 7-29 7-56 0-24-3-45-9-45Z" fill="#fff3c4" />
-  <path d="M8 58q42 16 84 0l-3 12q-39 15-78 0Z" fill="#0b2b26" />
+  <path d="M8 58q42 16 84 0l-3 12q-39 15-78 0Z" fill="#4a0a14" />
   <text x="50" y="74" textAnchor="middle" fontSize="13" fontFamily="'Dela Gothic One',sans-serif" fill="#ffe29a">2027</text>
   <path d="M40 105l3 20M60 105l-3 20" stroke="#5a3a1a" strokeWidth="1.5" />
   <circle cx="44" cy="119" r="4" fill="#111" /><circle cx="56" cy="119" r="4" fill="#111" /><circle cx="50" cy="125" r="8" fill="#fff" />
