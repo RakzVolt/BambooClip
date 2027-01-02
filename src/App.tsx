@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, Suspense, lazy } from 'react'
 import { AnimatePresence, motion, useScroll, useSpring, useTransform } from 'motion/react'
 import PandaStage from './panda/PandaStage'
+import MoonGate from './grove/MoonGate'
 import { LOOK_KEY, savedLook } from './panda/client'
 import { FIRST_LOOK, type Look } from './panda/outfit-names'
 import Wardrobe from './Wardrobe'
@@ -16,6 +17,8 @@ const Result = lazy(loadResult)
 const Tour = lazy(() => import('./Tour'))
 const TOUR_KEY = 'tour-done'
 import Scenery from './Scenery'
+import { useTextMotion } from './motion'
+import './intro.css'
 import Below from './Below'
 import Loading from './Loading'
 import ThemeSwitch from './ThemeSwitch'
@@ -30,6 +33,7 @@ function Bubble({ text, tone }: { text: string; tone: string }) {
 }
 
 export default function App() {
+  useTextMotion()
   const [url, setUrl] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [data, setData] = useState<Info | null>(null)
   const [toast, setToast] = useState<{ text: string; icon: IconName; id: number } | null>(null), [did, setDid] = useState(''), [focus, setFocus] = useState(false), [shake, setShake] = useState(0)
   const pet = useRef<PandaApi | null>(null), input = useRef<HTMLInputElement>(null), timers = useRef<Record<string, number>>({})
@@ -136,10 +140,7 @@ export default function App() {
 
       <div className="hero">
         <div className="stage">
-          <motion.div className="moon" style={{ y: moonY }} initial={false}><i /><i /><i /></motion.div>
-          <div className="orbit" aria-hidden="true">
-            {([['hd', 'HD'], ['photo', 'Photo'], ['music', 'MP3']] as const).map(([i, l], n) => <motion.span key={l} className={`chip c${n}`} initial={false}><span><Icon name={i} />{l}</span></motion.span>)}
-          </div>
+          <motion.div className="moon gate" style={{ y: moonY }} initial={false}><MoonGate /></motion.div>
           <Bubble text={say} tone={msg ? 'bad' : hasResult ? 'good' : ''} />
           {/* no entrance animation here: the panda is on screen with the very first paint */}
           <div className="pet-wrap">
@@ -147,7 +148,7 @@ export default function App() {
           </div>
           {/* plain HTML and CSS, so it is there and usable while the 3D is still loading */}
           <div className="dock" role="group" aria-label="Play with the panda">
-            {([['shirt', 'Wardrobe', openCloset], ['paw', 'Mood', () => pet.current?.cycle()], ['music', 'Trick', () => pet.current?.trick()], ['bolt', 'Jump', () => pet.current?.jump()]] as const).map(([icon, label, run], n) =>
+            {([['shirt', 'Wardrobe', openCloset], ['paw', 'Mood', () => pet.current?.cycle()], ['music', 'Trick', () => pet.current?.trick()], ['bolt', 'Jump', () => pet.current?.jump()], ['staff', 'Bamboo', () => pet.current?.acro()]] as const).map(([icon, label, run], n) =>
               <button type="button" key={label} onClick={run} style={{ '--i': n } as CSSProperties}><Icon name={icon} /><span>{label}</span></button>)}
           </div>
           <p className="hint">Drag to turn me, or hold and pull me up. Tap my ears, nose, paws or bamboo.</p>
@@ -191,7 +192,12 @@ export default function App() {
         {data && <Suspense key={data.id} fallback={<Loading />}><Result v={data} feel={feel} note={note} /></Suspense>}
       </AnimatePresence>
 
-      <Below onAsk={() => feel('think', 1500)} onTop={() => { scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => pet.current?.wave(), 600) }} />
+      <Below note={note} onPlay={what => {
+        if (what === 'wardrobe') return openCloset()
+        // bring the panda into view first, so the stunt is not missed
+        scrollTo({ top: 0, behavior: 'smooth' })
+        setTimeout(() => what === 'bamboo' ? pet.current?.acro() : what === 'jump' ? pet.current?.jump() : pet.current?.trick(), 700)
+      }} onAsk={() => feel('think', 1500)} onTop={() => { scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => pet.current?.wave(), 600) }} />
       <Wardrobe open={closet} look={look} onWear={wear} onClose={() => setCloset(false)} />
     </main>
 

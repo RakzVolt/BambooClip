@@ -3,6 +3,7 @@ import {
   CatmullRomCurve3, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, MeshPhongMaterial, type Object3D,
   PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three'
+import { acrobatics, type Acro } from './acro'
 import { wardrobe, type Look } from './outfits'
 import { SLOTS, type Slot } from './outfit-names'
 import type { View } from './view'
@@ -20,6 +21,8 @@ export interface PandaApi {
   feel: (mood: Mood, ms?: number) => void
   cycle: () => void
   wave: () => void
+  /** The next bamboo stunt. */
+  acro: () => void
   jump: () => void
   /** Do one of the idle tricks, a random one unless named. */
   trick: (name?: TrickName) => void
@@ -36,7 +39,7 @@ export interface PandaOptions {
 }
 
 type Gesture = 'wave' | 'flickL' | 'flickR' | 'boop' | 'jump' | 'ring' | 'sob'
-const LENGTH: Record<Gesture, number> = { wave: 1.9, flickL: .65, flickR: .65, boop: .55, jump: .85, ring: .9, sob: .6 }
+const LENGTH: Record<Gesture, number> = { wave: 2.6, flickL: .65, flickR: .65, boop: .55, jump: .85, ring: .9, sob: .6 }
 
 const ease = (t: number) => t * t * (3 - 2 * t)
 const clamp = (v: number, a = -1, b = 1) => Math.min(b, Math.max(a, v))
@@ -47,7 +50,7 @@ const popOut = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2
 
 // paw targets, in the space of the panda as a whole
 const RESTING = v3(-1.3, .9, .52), POCKET = v3(-1.02, .7, .92), SHOW = v3(-.92, 1.72, 1.55), LIPS = v3(-.3, 1.86, 1.42)
-const WAVE = v3(-1.62, 2.22, .95), GRIP = v3(1.5, 1.3, .6), STICK_AT = v3(.74, 1.54, .16)
+const WAVE = v3(-1.66, 2.5, 1), GRIP = v3(1.46, 1.3, .46), STICK_AT = v3(.74, 1.54, .16)
 const POSES: Partial<Record<Mood, Vector3>> = {
   think: v3(-.34, 1.82, 1.36), shy: v3(-.82, 2.02, 1.26), yawn: v3(-.14, 1.98, 1.46), tears: v3(-.62, 2.22, 1.42),
   cry: v3(-.62, 2.2, 1.44), love: v3(-.16, 1.34, 1.34), laugh: v3(-.34, 1.04, 1.3), wow: v3(-.96, 2.12, 1.14),
@@ -280,6 +283,40 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
     rig.root.add(heart)
     kisses.push({ mesh: heart, age: 0 })
   }
+  // ---- bamboo stunts: each tap is the next one of the five
+  const H0 = v3(1.68, 1.3, .62), grab = v3(), arm0 = v3(), offset = v3()
+  let stunt: (typeof acrobatics)[number] | null = null, stuntAt = 0, stuntNo = 0, move: Acro | null = null
+  function acro() {
+    if (stunt) return
+    endTrick()
+    feel(stuntNo % acrobatics.length === 4 ? 'wink' : 'happy', 3000)
+    stunt = acrobatics[stuntNo++ % acrobatics.length]!
+    stuntAt = clock
+    lastAction = performance.now()
+  }
+  /** Puts the stalk, the paw on it and the arm's target where this moment of the stunt wants them. */
+  function swingStick() {
+    const m = move
+    grab.copy(H0)
+    if (m) grab.add(offset.set(m.dx, m.dy + m.slide, m.dz))
+    const pivot = rig.stick
+    pivot.scale.setScalar(m?.size ?? 1)
+    pivot.rotation.set(0, m?.ry ?? 0, lean + (m?.rz ?? 0))
+    pivot.position.copy(STICK_AT)
+    if (m) {
+      // turn it about the point he holds, not about the middle of the scene
+      offset.set(H0.x - STICK_AT.x, H0.y + m.slide - STICK_AT.y, H0.z - STICK_AT.z).applyEuler(pivot.rotation).multiplyScalar(m.size)
+      pivot.position.copy(grab).sub(offset)
+      pivot.position.y += m.toss
+    }
+    rig.gripPivot.rotation.copy(rig.stick.rotation)
+    offset.set(H0.x - STICK_AT.x, H0.y - STICK_AT.y, H0.z - STICK_AT.z).applyEuler(rig.gripPivot.rotation)
+    if (m) rig.gripPivot.position.copy(grab).sub(offset)
+    else rig.gripPivot.position.copy(STICK_AT)
+    // the shoulder's target is the same point on the paw, wherever the pivot has gone
+    return arm0.set(GRIP.x - STICK_AT.x, GRIP.y - STICK_AT.y, GRIP.z - STICK_AT.z).applyEuler(rig.gripPivot.rotation).add(rig.gripPivot.position)
+  }
+
   // ---- idle tricks
   let playing: TrickName | null = null, played = 0, before = 0, nextTrick = 5, bag: TrickName[] = []
   const stage: Stage = {
@@ -417,24 +454,26 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
     if (still || busy) armAt.copy(armTo)
     else armAt.set(sp.armX.to(armTo.x, dt), sp.armY.to(armTo.y, dt), sp.armZ.to(armTo.z, dt))
 
-    // waving lifts the paw out to the side and swings it
+    // a hello: the paw comes up beside his face, fingers to the sky, and rocks from the elbow
     const wave = progress('wave')
-    const up = wave >= 0 && !busy ? ease(clamp(Math.min(wave, 1 - wave) / .2, 0, 1)) : 0
-    const swing = up ? Math.sin((wave - .2) / .6 * Math.PI * 6) : 0
-    raise += (up - raise) * (still ? 1 : 1 - Math.exp(-dt * 16))
+    const up = wave >= 0 && !busy ? ease(clamp(Math.min(wave / .17, (1 - wave) / .2), 0, 1)) : 0
+    // three swings that grow, then die away
+    const beat = clamp((wave - .15) / .66, 0, 1)
+    const swing = up ? Math.sin(beat * Math.PI * 6) * Math.sin(beat * Math.PI) ** .35 : 0
+    raise += (up - raise) * (still ? 1 : 1 - Math.exp(-dt * 14))
     target.copy(armAt).lerp(hand.copy(WAVE), raise)
-    target.x += swing * .2 * raise
-    target.y += Math.abs(swing) * -.06 * raise
+    // out to the side on the way up, so the paw never crosses his face
+    target.x += (swing * .3 - Math.sin(raise * Math.PI) * .22) * raise
+    target.y += -swing * swing * .1 * raise
 
-    // resting on his tummy the paw shows its furry back; in action it turns the pads out
-    const resting = 1 - clamp(Math.max(armAt.distanceTo(RESTING) / .4, raise * 3), 0, 1)
-    rig.paw.rotation.y = -.1 + resting * Math.PI * .92
-    rig.paw.rotation.z = .45 - raise * (.35 + swing * .45)
+    // pads stay turned in, except while he is saying hello
+    const show = ease(clamp((raise - .15) / .6, 0, 1))
+    rig.paw.rotation.y = -.1 + (1 - show) * Math.PI * .92
+    rig.paw.rotation.z = .45 * (1 - show) + (.06 - swing * .42) * show
 
     solve(arms[0]!, target, wristQ.identity())
     // the other paw never lets go of the bamboo, however he moves
-    const c = Math.cos(lean), n = Math.sin(lean), gx = GRIP.x - STICK_AT.x, gy = GRIP.y - STICK_AT.y
-    solve(arms[1]!, hand.set(STICK_AT.x + gx * c - gy * n, STICK_AT.y + gx * n + gy * c, GRIP.z), wristQ.setFromAxisAngle(zAxis, lean))
+    solve(arms[1]!, hand.copy(swingStick()), wristQ.setFromAxisAngle(zAxis, lean))
 
     // glasses travel with the paw, then stay on the face
     rig.shades.visible = wear > .23
@@ -513,11 +552,11 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
     const sway = set(sp.sway, idleSway + moodSway + stage.sway + stage.headZ * .25)
     const pitch = set(sp.lean, face.lean + stage.headX * .3 + (mood === 'cry' ? Math.sin(t * 8) * .03 : 0) + (mood === 'angry' ? Math.sin(t * 19) * .012 : 0))
 
-    const headX = set(sp.headX, look.y * .16 + face.lean * .5 + (mood === 'sleep' ? .12 : 0) + stage.headX)
+    const headX = set(sp.headX, look.y * .16 + face.lean * .5 + (mood === 'sleep' ? .12 : 0) + stage.headX + (move?.head ?? 0))
     const headY = set(sp.headY, look.x * .34 + (mood === 'hug' ? .12 : 0) + stage.headY)
     const headZ = set(sp.headZ, -look.x * .05 + Math.sin(t * .8) * .02 + (mood === 'think' ? .12 : 0)
       + (mood === 'dizzy' ? Math.sin(t * 6) * .12 : 0) + (mood === 'music' ? Math.sin(t * 5) * .1 : 0)
-      + (mood === 'hug' ? -.15 + Math.sin(t * 2.2) * .03 : 0) + stage.headZ)
+      + (mood === 'hug' ? -.15 + Math.sin(t * 2.2) * .03 : 0) + stage.headZ - raise * .09)
 
     const b = rig.bones
     b.hips.position.set(JOINT.hips.x + sway * .12, JOINT.hips.y + breath * .004, JOINT.hips.z)
@@ -531,7 +570,7 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
 
     const kicking = mood === 'laugh' ? 9 : mood === 'happy' || mood === 'music' || mood === 'munch' ? 5 : mood === 'angry' ? 11 : 0
     const kick = (i: number) => kicking ? Math.max(0, Math.sin(t * kicking + i * Math.PI)) * (mood === 'music' ? .28 : .2) : 0
-    ;([['legL', 'footL', sp.kickL, stage.kickL], ['legR', 'footR', sp.kickR, stage.kickR]] as const).forEach(([leg, foot, spr, asked], i) => {
+    ;([['legL', 'footL', sp.kickL, stage.kickL + (move?.kick ?? 0)], ['legR', 'footR', sp.kickR, stage.kickR + (move?.kick ?? 0) * .5]] as const).forEach(([leg, foot, spr, asked], i) => {
       const up = set(spr, asked + kick(i))
       // off the ground the legs hang loose and pedal
       const loose = dangling * (.22 + Math.sin(t * 9 + i * Math.PI) * .24) - sp.flop.at * .5
@@ -555,7 +594,6 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
     // hugging pulls the stalk against his cheek; music makes him rock it
     const tilt = stage.lean ?? (mood === 'hug' ? .4 + Math.sin(t * 2.2) * .035 : mood === 'music' ? Math.sin(t * 5) * .09 : mood === 'munch' ? .08 : Math.sin(t * .7) * .018 - sway * .25)
     lean += (tilt - lean) * (still ? 1 : 1 - Math.exp(-dt * 6))
-    rig.stick.rotation.z = lean
 
     // a small bounce every time the face changes
     const pop = still || calm || since > .45 ? 0 : Math.sin(since / .45 * Math.PI * 2) * (1 - since / .45)
@@ -627,10 +665,10 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
     // he swings from the scruff: the higher the pivot, the more his feet trail
     const tip = set(sp.swing, clamp(body.vx * .11 + force.ax * .006 + (body.held ? Math.sin(t * 4) * .03 : 0), -.5, .5))
     rig.root.position.x = body.x + Math.sin(tip) * 1.7
-    rig.root.position.y = y + stage.lift + body.y + (1 - Math.cos(tip)) * 1.7 + LIFT * (1 - squash)
+    rig.root.position.y = y + stage.lift + (move?.lift ?? 0) + body.y + (1 - Math.cos(tip)) * 1.7 + LIFT * (1 - squash)
     rig.root.scale.set(1 + squash * .7, 1 - squash, 1 + squash * .7)
     rig.root.rotation.z = stage.tilt + tip
-    const height = Math.max(0, body.y + y)
+    const height = Math.max(0, body.y + y + (move?.lift ?? 0))
     floor.position.x = .12 + body.x
     floor.scale.setScalar(Math.max(.45, 1 - height * .3))
     const wanted = clamp(body.y, 0, 1.4)
@@ -650,7 +688,13 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
         spin += (front - spin) * (1 - Math.exp(-dt * 3))
       }
     }
-    rig.root.rotation.y = spin + look.x * .05
+    move = null
+    if (stunt) {
+      const p = (clock - stuntAt) / stunt.length
+      if (p >= 1) stunt = null
+      else move = stunt.pose(p)
+    }
+    rig.root.rotation.y = spin + look.x * .05 + (move?.turn ?? 0)
     act(dt, t)
 
     // the new piece springs into place
@@ -680,6 +724,7 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
       play('jump')
     },
     wave: () => play('wave'),
+    acro,
     jump: () => play('jump'),
     trick,
     watch: (x, y) => { endTrick(); if (mood !== 'idle' && !held) feel('idle'); held = true; gaze(x, y); lastAction = performance.now() },
@@ -743,10 +788,10 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
     if (!hit) return
     const now = performance.now()
     taps = taps.filter(x => now - x < 2000).concat(now)
+    if (hit === 'bamboo') return acro()
     if (taps.length > 6) return feel('angry')
     if (taps.length > 4) return feel('dizzy')
     if (hit === 'earL' || hit === 'earR') { play(hit === 'earL' ? 'flickL' : 'flickR'); feel('shy', 1500) }
-    else if (hit === 'bamboo') { feel(taps.length % 2 ? 'hug' : 'munch') }
     else if (hit === 'nose') { play('boop'); feel('laugh', 1400) }
     else if (hit === 'bell') { play('ring'); feel('music', 2000) }
     else if (hit === 'paw' || hit === 'foot') { play('wave'); feel('happy', 1900) }
@@ -833,7 +878,7 @@ export function createPanda(view: View, skin: ArrayBuffer, { still = false, fram
   let raf = 0, previous = performance.now(), late = 0, frames = 0
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick)
-    const lively = dragging || body.held || airborne || showUntil > now || playing || Math.abs(spinSpeed) > .2 || now - lastAction < 2000 || since < 1 || clock - putAt < 1.3
+    const lively = dragging || body.held || airborne || showUntil > now || playing || stunt || Math.abs(spinSpeed) > .2 || now - lastAction < 2000 || since < 1 || clock - putAt < 1.3
     const fps = mood === 'sleep' ? 15 : lively ? (weak ? 24 : small ? 30 : 60) : closet.busy && !weak ? 30 : small ? 18 : 24
     const gap = now - previous
     if (gap < 1000 / fps - 5) return

@@ -1,0 +1,25 @@
+.tut{margin:0;display:grid;gap:10px}
+.tut figcaption{text-align:center;color:var(--mute);font-size:14px}
+.tut .vp{max-width:880px;margin-inline:auto;width:100%;box-shadow:0 22px 50px var(--shadow)}
+.tut .vp:not(:fullscreen) .v-stage{aspect-ratio:16/9;height:auto;max-height:none}
+.tut .v-stage video{object-fit:contain}
+
+.extras{list-style:none;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.extras li{position:relative;display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:24px;background:var(--panel);border:1px solid var(--line)}
+.extras li>b{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:16px 24px 16px 24px;background:var(--chip);color:var(--cyan)}
+.extras li svg.i{width:24px;height:24px}
+.extras h3{font-size:16.5px}.extras p{color:var(--mute);font-size:14px;line-height:1.45}
+
+.toys{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.toys article{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px 14px 18px;border-radius:30px;background:var(--panel);border:1px solid var(--line)}
+.toys h3{font-size:18px}.toys p{color:var(--mute);font-size:14px;flex:1}
+.toys button{padding:10px 18px;border-radius:999px;background:var(--ink);color:var(--night);font-weight:700;transition:scale .12s}
+.toys button:active{scale:.94}
+.toy{position:relative;align-self:stretch;height:110px;border-radius:20px;background:var(--tile);display:grid;place-items:center;overflow:hidden}
+.toy svg.i{width:46px;height:46px;color:var(--cyan)}
+.toy i{position:absolute;width:86px;height:86px;border-radius:50%;border:2px dashed color-mix(in srgb,var(--p3) 55%,transparent);animation:spin 14s linear infinite}
+.toy-bamboo svg.i{animation:twirl 3.2s ease-in-out infinite}@keyframes twirl{0%,55%{rotate:0deg}85%,100%{rotate:360deg}}
+.toy-trick svg.i{animation:hop 1.8s ease-in-out infinite alternate}@keyframes hop{from{translate:0 6px;rotate:-8deg}to{translate:0 -8px;rotate:8deg}}
+.toy-wardrobe svg.i{transform-origin:50% 0;animation:hop 2.6s ease-in-out infinite alternate}
+.scrolling .toy *{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.toy *{animation:none!important}}

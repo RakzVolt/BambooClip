@@ -208,37 +208,10 @@ h1{font-size:clamp(29px,8.6vw,58px);line-height:1.12;letter-spacing:-.04em;font-
 @media (pointer:coarse){.box,.toast,.bubble{backdrop-filter:none}}
 
 /* ---------- wardrobe ---------- */
-.closet{position:fixed;z-index:40;left:0;right:0;bottom:0;max-height:46svh;display:flex;flex-direction:column;gap:10px;padding:14px 14px calc(14px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:var(--solid);border:1px solid var(--line);box-shadow:0 -20px 60px var(--shadow);outline:none}
-.closet-head{display:flex;align-items:center;gap:8px}
-.closet-head h2{font-size:20px;margin:0 auto 0 4px;text-align:left}
-.closet-strip{font-size:13px;padding:8px 13px;border-radius:999px;border:1px solid var(--line)}
-.closet-close{width:38px;height:38px;border-radius:14px;background:var(--chip);display:grid;place-items:center}
-.closet-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:none}
-.closet-tabs button{position:relative;flex:none;padding:9px 13px;font-size:14px;border-radius:999px;display:flex;align-items:center;gap:6px}
-.closet-tabs button i{position:absolute;inset:0;border-radius:999px;background:var(--ink)}
-.closet-tabs button span{position:relative}
-.closet-tabs button b{position:relative;width:6px;height:6px;border-radius:50%;background:var(--cyan)}
-.closet-tabs button[aria-selected=true]{color:var(--night)}
-.closet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;overflow-y:auto;overscroll-behavior:contain;padding:2px}
-.closet-grid button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 8px;border-radius:20px;background:var(--chip);border:2px solid transparent;transition:border-color .15s,background .15s}
-.closet-grid button:hover{border-color:var(--line)}
-.closet-grid button[aria-pressed=true]{border-color:var(--cyan);background:var(--panel)}
-.closet-grid img,.closet-grid .bare{width:100%;max-width:92px;height:auto;aspect-ratio:1}
-.closet-grid .bare{position:relative}
-.closet-grid .bare::before{content:"";position:absolute;inset:28%;border-radius:50%;border:3px solid var(--line)}
-.closet-grid .bare::after{content:"";position:absolute;left:30%;right:30%;top:calc(50% - 1.5px);height:3px;background:var(--line);rotate:-45deg}
-.closet-grid em{font-style:normal;font-size:12.5px;line-height:1.2;text-align:center}
-.closet-grid button{position:relative;content-visibility:auto;contain-intrinsic-size:auto 112px}
-.closet-grid .fx{position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--night)}
-.closet-grid .fx svg{width:13px;height:13px}
 /* room to scroll, so the panda can sit above the sheet */
-body:has(.closet){padding-bottom:46svh}
-@media (min-width:900px){
-  .closet{left:24px;top:96px;right:auto;bottom:24px;width:390px;max-height:none;border-radius:28px;box-shadow:0 30px 80px var(--shadow)}
-  body:has(.closet){padding-bottom:0}
-}
 
-.dock{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(100%,400px);margin-top:4px;padding:6px;border-radius:26px;background:var(--solid);border:1px solid var(--line);box-shadow:0 14px 34px var(--shadow);position:relative;z-index:5;animation:dock-in .55s cubic-bezier(.2,1.4,.4,1) both}
+
+.dock{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:min(100%,400px);margin-top:4px;padding:6px;border-radius:26px;background:var(--solid);border:1px solid var(--line);box-shadow:0 14px 34px var(--shadow);position:relative;z-index:5;animation:dock-in .55s cubic-bezier(.2,1.4,.4,1) both}
 .dock button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:20px;font-size:12.5px;line-height:1.2;transition:background .15s,translate .15s,scale .1s;animation:dock-pop .45s cubic-bezier(.2,1.6,.4,1) both;animation-delay:calc(.1s + var(--i) * .07s)}
 .dock button svg{width:24px;height:24px}
 .dock button:hover{background:var(--chip);translate:0 -2px}
@@ -253,25 +226,8 @@ body:has(.closet){padding-bottom:46svh}
 @media(pointer:coarse){.result,.box,.pop{backdrop-filter:none}}
 
 /* ---------- wardrobe: pictures only ---------- */
-.closet-head h2{display:grid;place-items:center;width:38px;height:38px}
-.closet-head h2 svg.i{width:26px;height:26px}
-.closet-strip{display:grid;place-items:center;width:38px;height:38px;padding:0;border-radius:14px}
-.closet-tabs button{padding:4px;border-radius:18px;flex:1 0 50px;justify-content:center}
-.closet-tabs button i{border-radius:18px}
-.closet-tabs button img{position:relative;width:44px;height:44px;transition:scale .25s cubic-bezier(.2,1.6,.4,1)}
-.closet-tabs button:hover img,.closet-tabs button[aria-selected=true] img{scale:1.14}
-.closet-tabs button b{position:absolute;top:4px;right:4px}
-.closet-grid button{contain-intrinsic-size:auto 96px;justify-content:center}
-.closet-grid button[aria-pressed=true] img{animation:worn .5s cubic-bezier(.2,1.6,.4,1)}
 @keyframes worn{0%{scale:.6;rotate:-14deg}60%{scale:1.18;rotate:7deg}}
 /* phone: a low sheet with four to a row */
-@media(max-width:699px){.closet-grid{grid-template-columns:repeat(4,1fr)}}
 /* laptop: the categories become a rail down the side */
-@media(min-width:1000px){
-  .closet{display:grid;grid-template-columns:62px 1fr;grid-template-rows:auto 1fr;width:430px}
-  .closet-head{grid-column:1/-1}
-  .closet-tabs{flex-direction:column;overflow-x:visible;overflow-y:auto}
-  .closet-tabs button{flex:0 0 56px}
-  .closet-grid{grid-template-columns:repeat(3,1fr);align-content:start;min-height:0}
-}
+
 @media (max-width:340px){.brand span{font-size:19px}.brand img{width:36px;height:36px}}

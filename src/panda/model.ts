@@ -46,7 +46,7 @@ export type Glyph = 'z' | 'note'
 export interface Rig {
   root: Group; tuft: Group; bones: Record<BoneName, Bone>; head: Bone; skull: Group; ears: [Group, Group]; tail: Group; bell: Group; scarfTail: Group
   nose: Group; eyes: [EyeRig, EyeRig]; blush: Mesh[]; heart: Mesh; shades: Group; tongue: Group
-  leaves: Group[]; glyphs: Record<Glyph, Sprite[]>; bamboo: Group
+  leaves: Group[]; glyphs: Record<Glyph, Sprite[]>; bamboo: Group; gripPivot: Group
   butterfly: Group; wings: [Group, Group]; falling: Group
   stick: Group; snack: Group; paw: Group; shadesGrip: Vector3
   /** For the wardrobe. */
@@ -315,8 +315,8 @@ export function buildPanda(fur: Fur, packed: ArrayBuffer): Rig {
   // ---- the free paw, on the end of the skinned arm
   const paw = part('paw', bones.handL)
   paw.rotation.set(-.12, -.1, .45)
-  furry(paw, ball(.31, .31, .24, 40, 30), pawFur(.31, .31))
-  dressPaw(paw, .31, .31, .24, 4, 2.2, -1, .9, true)
+  furry(paw, ball(.31, .33, .23, 40, 30), pawFur(.31, .33))
+  dressPaw(paw, .31, .31, .24, 4, 2.05, 1, .82)
 
   // ---- bamboo, and the paw that grips it
   const stick = add(root, new Group(), .74, 1.54, .16)
@@ -357,31 +357,23 @@ export function buildPanda(fur: Fur, packed: ArrayBuffer): Rig {
     return holder
   }
   bamboo.add(stroke([v3(0, 1.62, 0), v3(.18, 1.9, .05), v3(.26, 2.08, .08)], .028, node))
-  bamboo.add(stroke([v3(0, 3.2, 0), v3(-.2, 3.36, .05), v3(-.3, 3.52, .06)], .025, node))
+  bamboo.add(stroke([v3(0, 3.2, 0), v3(.2, 3.36, .05), v3(.3, 3.52, .06)], .025, node))
   const leaves = [
-    makeLeaf(.26, 2.08, 1.15, .66), makeLeaf(.26, 2.08, .1, .56, -.3), makeLeaf(0, 3.76, 1.78, .66), makeLeaf(0, 3.76, .98, .76, .2),
-    makeLeaf(0, 3.74, .12, .68, -.25), makeLeaf(-.3, 3.52, 2.62, .6, .2), makeLeaf(-.3, 3.5, 3.4, .48, -.2),
+    makeLeaf(.26, 2.08, 1.15, .66), makeLeaf(.26, 2.08, .1, .56, -.3), makeLeaf(0, 3.76, 1.36, .66), makeLeaf(0, 3.76, .98, .76, .2),
+    makeLeaf(0, 3.74, .12, .68, -.25), makeLeaf(.3, 3.52, .52, .6, .2), makeLeaf(.3, 3.5, -.26, .48, -.2),
   ]
 
-  const grip = add(held, new Group())
+  // its own pivot, so the paw can stay on the stalk while the stalk does acrobatics
+  const gripPivot = add(root, new Group(), .74, 1.54, .16)
+  const grip = add(gripPivot, new Group(), -.74, -1.54, -.16)
   const holding = part('paw', grip)
-  // the palm lies against the near side of the stalk, pink side to the front
-  furry(holding, ball(.22, .31, .2), plain(BLACK, .45), 1.47, 1.3, .6)
-  add(holding, new Mesh(ball(.11, .18, .07, 28, 20), pad), 1.41, 1.27, .855).rotation.z = .08
-  const round = (y: number, a: number, R: number, lift = 0) => v3(1.68 + y * .035 + Math.cos(a) * R, y + lift, .62 + Math.sin(a) * R)
-  const bean = (at: Vector3, a: number, r: number) => {
-    const b = add(holding, new Mesh(ball(r, r * .82, r * .55, 18, 14), pad), at.x, at.y, at.z)
-    b.rotation.y = Math.PI / 2 - a
-  }
-  // four fingers close round the stalk, apart enough to count, each ending in its own pink pad
-  for (const [i, y] of [1.49, 1.353, 1.216, 1.08].entries()) {
-    const end = .3 + i * .03
-    furry(holding, limb([round(y, 2.85, .2, .012), round(y, 2.15, .19), round(y, 1.45, .188), round(y, .85, .182, -.008), round(y, end, .172, -.012)], t => .066 - .008 * t, 18, 20), plain(BLACK, .16))
-    bean(round(y, end + .2, .228, -.012), end + .2, .046)
-  }
-  // and the thumb closes over them from the top
-  furry(holding, limb([v3(1.43, 1.55, .66), v3(1.55, 1.66, .8), v3(1.71, 1.65, .84), v3(1.84, 1.6, .74)], t => .082 - .016 * t, 18, 20), plain(BLACK, .16))
-  bean(v3(1.79, 1.622, .84), 1.1, .05)
+  // A real grip: the stalk rests IN his palm. The palm is behind it, the four fingers come round the outside
+  // and close across the front back toward him, and the thumb locks over them from the top.
+  const round = (y: number, a: number, R: number) => v3(1.68 + y * .035 + Math.cos(a) * R, y, .62 + Math.sin(a) * R)
+  furry(holding, ball(.25, .32, .17), plain(BLACK, .4), 1.57, 1.3, .43)
+  for (const y of [1.48, 1.345, 1.21, 1.075])
+    furry(holding, limb([round(y, -1.35, .18), round(y, -.45, .188), round(y, .45, .19), round(y, 1.35, .188), round(y, 2.25, .18), round(y, 2.75, .165)], t => .067 - .01 * t, 24, 20), plain(BLACK, .16))
+  furry(holding, limb([v3(1.43, 1.5, .5), v3(1.46, 1.59, .68), v3(1.58, 1.59, .82), v3(1.72, 1.52, .84)], t => .084 - .02 * t, 20, 20), plain(BLACK, .16))
 
   // a young shoot to nibble, shown only while eating
   const snack = add(root, new Group())
@@ -446,5 +438,5 @@ export function buildPanda(fur: Fur, packed: ArrayBuffer): Rig {
   }
 
   const shadesGrip = rims[0]!.clone().add(v3(-.27, -.02, 0))
-  return { chest: onChest, feet: [bones.footL, bones.footR], paws, coat, skin: skin.geometry, skeleton: skin.skeleton, scarf, root, tuft, bones, butterfly, wings, falling, stick, snack, skull, paw, shadesGrip, head, ears, tail, bell, scarfTail, nose, eyes, blush, heart, shades, tongue, leaves, glyphs, bamboo, setMouth, mouthFrom }
+  return { chest: onChest, feet: [bones.footL, bones.footR], paws, coat, skin: skin.geometry, skeleton: skin.skeleton, scarf, root, tuft, bones, butterfly, wings, falling, stick, snack, skull, paw, shadesGrip, head, ears, tail, bell, scarfTail, nose, eyes, blush, heart, shades, tongue, leaves, glyphs, bamboo, gripPivot, setMouth, mouthFrom }
 }

@@ -4,9 +4,11 @@ import { effect } from './effects'
 import { gem, ribbon, surface, taper } from './form'
 import { blossom, clear, cloth, cone, cyl, Group, glow, gloss, group, hang, headRing, lathe, live, metal, band, onHead, orb, outline, paint, perch, ring, shell, slab, star, tube, v3, knit, fluff, leather, wood, straw, stitch, curved } from './kit'
 
-const top = (all: Group, x = 0, y = 1.02, z = .1) => {
-  const g = group(all, x, y + .06, z)
-  g.scale.setScalar(1.2)
+// A stiff hat perches between the ears: `size` keeps its brim clear of them and `seat` is where
+// its base settles into the fur on the crown, so it neither floats nor cuts through.
+const top = (all: Group, size: number, x = 0, seat = .94, z = .08) => {
+  const g = group(all, x, seat, z)
+  g.scale.setScalar(size)
   return g
 }
 
@@ -41,11 +43,11 @@ export const hats: Record<string, (all: Group) => void> = {
   beanie(all) {
     const wool = knit('#d9534a'), rib = knit('#b63c36'), pom = fluff('#fff4e6')
     // a tall slouched crown with knitted columns, over a thick turned-up cuff
-    shell(all, 1.0, (k, turn) => .17 + .62 * (1 - k * k) ** .75 + Math.abs(Math.sin(turn * 12)) * .028 * Math.sin(k * Math.PI), wool, 144)
-    band(all, .8, 1.1, .17, .1, 36, rib)
-    stitch(all, Array.from({ length: 24 }, (_, i) => onHead(.8, i / 24 * Math.PI * 2, .29)), paint('#ffd9c9', 10, .3), true)
-    const tag = perch(all, -.5, .66, .52, .32); slab(tag, outline([[-.11, -.075], [.11, -.075], [.11, .075], [-.11, .075]]), .03, leather('#8a5a35')); slab(tag, star(.05, .022), .02, metal('#ffd166'), 0, 0, .035)
-    const p = onHead(0, 0, .76), ball = hang(group(all, p.x, p.y, p.z), { rest: [0, 1, 0], len: .22, stiff: 130, weight: .6 })
+    shell(all, .8, (k, turn) => .13 + .58 * (1 - k * k) ** .75 + Math.abs(Math.sin(turn * 12)) * .028 * Math.sin(k * Math.PI), wool, 144)
+    band(all, .66, .88, .13, .09, 36, rib)
+    stitch(all, Array.from({ length: 24 }, (_, i) => onHead(.65, i / 24 * Math.PI * 2, .2)), paint('#ffd9c9', 10, .3), true)
+    const tag = perch(all, -.42, .74, .5, .22); slab(tag, outline([[-.11, -.075], [.11, -.075], [.11, .075], [-.11, .075]]), .03, leather('#8a5a35')); slab(tag, star(.05, .022), .02, metal('#ffd166'), 0, 0, .035)
+    const p = onHead(0, 0, .62), ball = hang(group(all, p.x, p.y, p.z), { rest: [0, 1, 0], len: .22, stiff: 130, weight: .6 })
     orb(ball, pom, 0, .18, 0, .2)
     for (let i = 0; i < 70; i++) {
       const y = 1 - 2 * (i + .5) / 70, r = Math.sqrt(1 - y * y), a = i * 2.4
@@ -54,13 +56,13 @@ export const hats: Record<string, (all: Group) => void> = {
   },
   cap(all) {
     const main = cloth('#235347'), light = paint('#daf1de', 20, .12)
-    const lift = (k: number, turn: number) => .15 + .52 * (1 - k * k) ** .8 * (.75 + .25 * Math.max(0, -Math.cos(turn)))
-    shell(all, .84, lift, main)
-    headRing(all, .84, .15, .045, light)
-    stitch(all, Array.from({ length: 36 }, (_, i) => onHead(.77, i / 36 * Math.PI * 2, lift(.93, i / 36 * Math.PI * 2) + .015)), light, true, .065, .01)
-    for (let i = 0; i < 6; i++) tube(all, [0, .25, .5, .75, 1].map(k => onHead(k * .82, i / 6 * Math.PI * 2 + .52, lift(k, i / 6 * Math.PI * 2 + .52) + .012)), .008, light)
+    const lift = (k: number, turn: number) => .08 + .48 * (1 - k * k) ** .8 * (.75 + .25 * Math.max(0, -Math.cos(turn)))
+    shell(all, .74, lift, main)
+    headRing(all, .74, .08, .045, light)
+    stitch(all, Array.from({ length: 36 }, (_, i) => onHead(.68, i / 36 * Math.PI * 2, lift(.93, i / 36 * Math.PI * 2) + .015)), light, true, .065, .01)
+    for (let i = 0; i < 6; i++) tube(all, [0, .25, .5, .75, 1].map(k => onHead(k * .72, i / 6 * Math.PI * 2 + .52, lift(k, i / 6 * Math.PI * 2 + .52) + .012)), .008, light)
     const visor = (u: number, v: number, lift: number) => {
-      const s = u * 2 - 1, at = onHead(.82, Math.PI - s * .86, .17)
+      const s = u * 2 - 1, at = onHead(.72, Math.PI - s * .86, .1)
       at.z += v * .58 * Math.cos(s * Math.PI / 2) ** .55
       at.x *= 1 + v * .06
       at.y += lift - v * .15 - v * s * s * .08 + Math.sin(v * Math.PI) * .05
@@ -69,14 +71,14 @@ export const hats: Record<string, (all: Group) => void> = {
     for (const lift of [0, -.035]) surface(all, main, 36, 8, (u, v) => visor(u, v, lift))
     tube(all, Array.from({ length: 25 }, (_, i) => visor(i / 24, 1, -.017)), .024, light)
     for (const k of [.82, .64]) stitch(all, Array.from({ length: 15 }, (_, i) => visor(.06 + i / 14 * .88, k, .012)), light, false, .055, .009)
-    const p = onHead(0, 0, .68)
+    const p = onHead(0, 0, .57)
     orb(all, light, p.x, p.y, p.z, .055, .035, .055)
-    slab(perch(all, 0, .9, .45, .56), star(.11, .05), .02, light)
+    slab(perch(all, 0, .9, .45, .46), star(.11, .05), .02, light)
   },
   crown(all) {
     const gold = metal('#ffc53d'), deep = metal('#d99a1e'), pearl = gloss('#fdf6ee', .45), velvet = cloth('#9b1c3c', .14)
-    const ruby = gloss('#e0244f', .42), sapphire = gloss('#1f7fd6', .42), emerald = gloss('#14a05f', .42), g = top(all, 0, 1.02)
-    g.rotation.set(-.06, 0, -.09)
+    const ruby = gloss('#e0244f', .42), sapphire = gloss('#1f7fd6', .42), emerald = gloss('#14a05f', .42), g = top(all, 1.15, 0, 1.01)
+    g.rotation.set(-.04, 0, -.06)
     const flare = (y: number) => .42 + .1 * y
     const at = (a: number, y: number, out = 0) => v3(Math.sin(a) * (flare(y) + out), y, Math.cos(a) * (flare(y) + out))
     // eight points cut from one sheet of gold: four tall ones carry a lily, four small ones a pearl
@@ -126,8 +128,8 @@ export const hats: Record<string, (all: Group) => void> = {
     effect(g, { kind: 'spark', colors: ['#fff2a8', '#ffffff'], count: 8, size: .17, from: [0, .3, 0], spread: [.55, .35, .5], drift: [0, .08, 0] })
   },
   straw(all) {
-    const weave = straw('#e9c879', .1), dark = straw('#cfa955'), band = cloth('#235347', .12), g = top(all, 0, .84, .02)
-    g.rotation.set(-.2, 0, -.06)
+    const weave = straw('#e9c879', .1), dark = straw('#cfa955'), band = cloth('#235347', .12), g = top(all, .78, 0, 1.07)
+    g.rotation.set(-.1, 0, -.05)
     lathe(g, weave, [[0, .48], [.3, .47], [.48, .38], [.56, .2], [.6, .03], [.82, -.01], [1.08, -.02], [1.16, .04]])
     for (const [r, y] of [[.7, 0], [.84, -.005], [.97, -.012], [1.16, .04], [.45, .41], [.28, .475]] as const) ring(g, dark, 0, y, 0, r, .016, true)
     cyl(g, cloth('#235347'), 0, .11, 0, .575, .615, .14, true, 48)
@@ -135,8 +137,8 @@ export const hats: Record<string, (all: Group) => void> = {
     blossom(group(g, .32, .11, .57), paint('#ff9fb6', 40, .2), paint('#ffd166', 40, .3), .06)
   },
   party(all) {
-    const body = gloss('#ffb347'), stripe = gloss('#ff6f91'), pom = paint('#fff4f6', 10, .2), g = top(all, .3, .97, .22)
-    g.rotation.set(.12, 0, -.24)
+    const body = gloss('#ffb347'), stripe = gloss('#ff6f91'), pom = paint('#fff4f6', 10, .2), g = top(all, 1.15, .16, .99, .16)
+    g.rotation.set(.1, 0, -.14)
     cone(g, body, 0, .3, 0, .3, .66)
     for (let k = 0; k < 3; k++) surface(g, stripe, 80, 2, (u, v) => {
       const y = -.02 + u * .6 + v * .075 * (1 - u * .6), a = u * Math.PI * 4 + k * Math.PI * 2 / 3, r = .3 * (1 - (y + .03) / .66) + .006
@@ -162,8 +164,8 @@ export const hats: Record<string, (all: Group) => void> = {
     effect(all, { kind: 'note', colors: ['#235347', '#e8456b', '#3b82f6'], count: 7, size: .24, life: 2.4, from: [0, .7, .2], spread: [1.5, .2, .1], drift: [0, .35, 0], wobble: .2 })
   },
   tophat(all) {
-    const felt = fluff('#1b2422', .1), band = cloth('#b8344a', .14), g = top(all, -.12, .97, .08)
-    g.rotation.set(-.1, 0, .14)
+    const felt = fluff('#1b2422', .1), band = cloth('#b8344a', .14), g = top(all, .95, -.06, 1.0)
+    g.rotation.set(-.06, 0, .08)
     lathe(g, felt, [[.4, .03], [.365, .14], [.355, .34], [.38, .54], [.425, .68], [.42, .72], [.36, .735], [.2, .725], [0, .72]])
     const roll = (x: number) => Math.max(0, Math.abs(x) - .4) ** 2 * 1.5
     const brim = lathe(g, cloth('#171f1d'), [[.35, .03], [.5, .018], [.64, .024], [.71, .045], [.69, .065], [.62, .05], [.36, .055]])
@@ -174,8 +176,8 @@ export const hats: Record<string, (all: Group) => void> = {
         slab(g, star(.09, .04), .02, metal('#ffc53d'), 0, .15, .39)
   },
   wizard(all) {
-    const robe = cloth('#24406e', .12), thread = paint('#ffd166', 40, .3), gold = metal('#ffd166'), g = top(all, 0, .9, 0)
-    g.rotation.set(-.14, 0, -.05)
+    const robe = cloth('#24406e', .12), thread = paint('#ffd166', 40, .3), gold = metal('#ffd166'), g = top(all, .82, 0, 1.07)
+    g.rotation.set(-.08, 0, -.03)
     lathe(g, robe, [[.98, -.02], [.99, .02], [.86, .06], [.56, .09], [.5, .2]])
     tube(g, Array.from({ length: 48 }, (_, i) => { const a = i / 48 * Math.PI * 2; return v3(Math.sin(a) * .975, .005, Math.cos(a) * .975) }), .026, gold, true)
     taper(g, robe, [v3(0, .12, 0), v3(0, .5, 0), v3(.02, .86, -.02), v3(.09, 1.16, -.06), v3(.27, 1.36, -.1), v3(.48, 1.34, -.12)], t => .52 * (1 - t) ** .95 + .018 + .018 * Math.sin(t * 17) * Math.sin(t * Math.PI), 48, 56)
@@ -191,16 +193,16 @@ export const hats: Record<string, (all: Group) => void> = {
   },
   santa(all) {
     const red = cloth('#cf3b3b'), white = fluff('#fdfaf3')
-    shell(all, .92, (k) => .14 + .24 * (1 - k * k), red)
-    for (let i = 0; i < 44; i++) { const p = onHead(.92, i / 44 * Math.PI * 2, .16); orb(all, white, p.x, p.y, p.z, .11 + (i % 3) * .012) }
-    const p = onHead(0, 0, .26), tail = hang(group(all, p.x, p.y, p.z), { rest: [1, .35, .1], len: .85, stiff: 30, weight: .9, max: 1.1 })
+    shell(all, .72, (k) => .07 + .24 * (1 - k * k), red)
+    for (let i = 0; i < 44; i++) { const p = onHead(.72, i / 44 * Math.PI * 2, .09); orb(all, white, p.x, p.y, p.z, .11 + (i % 3) * .012) }
+    const p = onHead(0, 0, .19), tail = hang(group(all, p.x, p.y, p.z), { rest: [1, .35, .1], len: .85, stiff: 30, weight: .9, max: 1.1 })
     taper(tail, red, [v3(-.1, -.2, 0), v3(.06, .12, .02), v3(.42, .33, .04), v3(.82, .27, .08), v3(1.06, .02, .1), v3(1.14, -.22, .11)], t => .07 + .46 * (1 - t) ** 1.5 + .016 * Math.sin(t * 21) * Math.sin(t * Math.PI), 40, 48)
     orb(tail, white, 1.15, -.3, .11, .17)
     for (let i = 0; i < 40; i++) { const y = 1 - 2 * (i + .5) / 40, r = Math.sqrt(1 - y * y), a = i * 2.4; orb(tail, white, 1.15 + Math.cos(a) * r * .15, -.3 + y * .15, .11 + Math.sin(a) * r * .15, .045) }
   },
   pirate(all) {
-    const black = leather('#242b29'), gold = metal('#ffc53d'), bone = paint('#f6f1e4', 30, .2), g = top(all, 0, .9, .05)
-    g.rotation.set(-.12, 0, .06)
+    const black = leather('#242b29'), gold = metal('#ffc53d'), bone = paint('#f6f1e4', 30, .2), g = top(all, .84, 0, 1.08)
+    g.rotation.set(-.06, 0, .04)
     orb(g, black, 0, .14, 0, .56, .36, .46)
     for (const [z, turn] of [[.4, .38], [-.4, -.38]] as const) {
       const flap = group(g, 0, .14, z); flap.rotation.x = turn
@@ -216,8 +218,8 @@ export const hats: Record<string, (all: Group) => void> = {
     }
   },
   cowboy(all) {
-    const hide = leather('#a7683a', .1), dark = leather('#5a3520'), g = top(all, 0, .86, .02)
-    g.rotation.set(-.16, 0, -.08)
+    const hide = leather('#a7683a', .1), dark = leather('#5a3520'), g = top(all, .84, 0, 1.08)
+    g.rotation.set(-.08, 0, -.05)
     const curl = (x: number) => Math.max(0, Math.abs(x) - .56) ** 2 * 1.15
     const felt = lathe(g, hide, [[0, .62], [.22, .7], [.4, .66], [.5, .26], [.54, .03], [.68, .005], [.82, 0], [.94, .005], [1.04, .02]])
     const pos = felt.geometry.getAttribute('position')
@@ -231,8 +233,8 @@ export const hats: Record<string, (all: Group) => void> = {
     slab(g, star(.1, .045), .03, metal('#e8e8ee'), 0, .12, .56)
   },
   graduate(all) {
-    const black = cloth('#202c29', .1), gold = metal('#ffc53d'), g = top(all, 0, 1.08, .08)
-    g.rotation.set(-.08, 0, -.1)
+    const black = cloth('#202c29', .1), gold = metal('#ffc53d'), g = top(all, .86, 0, 1.12)
+    g.rotation.set(-.04, 0, -.06)
     cyl(g, black, 0, .03, 0, .45, .5, .22)
     slab(g, outline([[0, .82], [.82, 0], [0, -.82], [-.82, 0]]), .05, black, 0, .18, 0).rotation.x = -Math.PI / 2
     orb(g, gold, 0, .23, 0, .06, .035, .06)
@@ -244,12 +246,12 @@ export const hats: Record<string, (all: Group) => void> = {
   },
   viking(all) {
     const steel = metal('#aeb9c2'), bronze = metal('#c08a46'), horn = wood('#f3e7c9', .15)
-    shell(all, .8, k => .13 + .36 * (1 - k * k) ** .8, steel)
-    headRing(all, .8, .14, .06, bronze)
-    tube(all, Array.from({ length: 11 }, (_, i) => onHead(Math.abs(i / 10 - .5) * 1.6, i < 5 ? Math.PI : 0, .14 + .37 * (1 - (Math.abs(i / 10 - .5) * 2) ** 2) ** .8)), .04, bronze)
-    for (let i = 0; i < 12; i++) { const p = onHead(.8, i / 12 * Math.PI * 2, .2); orb(all, steel, p.x, p.y, p.z, .032) }
+    shell(all, .7, k => .07 + .34 * (1 - k * k) ** .8, steel)
+    headRing(all, .7, .08, .06, bronze)
+    tube(all, Array.from({ length: 11 }, (_, i) => onHead(Math.abs(i / 10 - .5) * 1.4, i < 5 ? Math.PI : 0, .08 + .35 * (1 - (Math.abs(i / 10 - .5) * 2) ** 2) ** .8)), .04, bronze)
+    for (let i = 0; i < 12; i++) { const p = onHead(.7, i / 12 * Math.PI * 2, .13); orb(all, steel, p.x, p.y, p.z, .032) }
     for (const s of [-1, 1]) {
-      const path = [v3(s * .58, .9, .12), v3(s * .96, 1.02, .14), v3(s * 1.22, 1.3, .17), v3(s * 1.22, 1.62, .2), v3(s * 1.04, 1.86, .24)]
+      const path = [v3(s * .44, .94, .22), v3(s * .74, 1.12, .24), v3(s * .94, 1.38, .26), v3(s * .95, 1.66, .28), v3(s * .8, 1.88, .3)]
       taper(all, horn, path, t => .15 * (1 - t) ** .75 + .008, 28, 44)
       const curve = new CatmullRomCurve3(path)
       for (const k of [.06, .15, .24, .33]) {
@@ -267,15 +269,15 @@ export const hats: Record<string, (all: Group) => void> = {
   propeller(all) {
     const colors = ['#e8456b', '#ffd166', '#3fb6e8', '#4cc27a'].map(c => cloth(c, .12))
     colors.forEach((m, i) => {
-        const g = shell(all, .84, (k) => .13 + .3 * (1 - k * k) ** .8, m)
+        const g = shell(all, .72, (k) => .07 + .3 * (1 - k * k) ** .8, m)
         const pos = g.geometry.getAttribute('position'), from = i * Math.PI / 2
         for (let v = 0; v < pos.count; v++) {
-          const k = Math.floor(v / 41) / 16, turn = from + (v % 41) / 40 * Math.PI / 2, p = onHead(k * .84, turn, .13 + .3 * (1 - k * k) ** .8)
+          const k = Math.floor(v / 41) / 16, turn = from + (v % 41) / 40 * Math.PI / 2, p = onHead(k * .72, turn, .07 + .3 * (1 - k * k) ** .8)
           pos.setXYZ(v, p.x, p.y, p.z)
         }
         g.geometry.computeVertexNormals()
     })
-    const p = onHead(0, 0, .43)
+    const p = onHead(0, 0, .37)
     cyl(all, metal('#d0d6da'), p.x, p.y + .12, p.z, .03, .03, .24)
     const blades = live(group(all, p.x, p.y + .25, p.z), t => { blades.rotation.y = t * 9 })
     for (const s of [-1, 1]) orb(blades, gloss(s < 0 ? '#e8456b' : '#3fb6e8'), s * .28, 0, 0, .27, .035, .1).rotation.x = s * .3
@@ -293,21 +295,21 @@ export const hats: Record<string, (all: Group) => void> = {
   },
   frog(all) {
     const skin = knit('#63b95b', .1), white = paint('#ffffff', 40, .25), black = gloss('#111a16')
-    shell(all, .95, k => .17 + .34 * (1 - k * k), skin)
-    headRing(all, .95, .19, .075, knit('#4e9c48'))
+    shell(all, .76, k => .12 + .34 * (1 - k * k), skin)
+    headRing(all, .76, .14, .07, knit('#4e9c48'))
     for (const s of [-1, 1]) {
-      const eye = perch(all, s * .42, .85, .3, .55)
+      const eye = perch(all, s * .38, .87, .3, .45)
       eye.scale.setScalar(1.2)
       orb(eye, skin, 0, 0, 0, .24)
       orb(eye, white, 0, .01, .15, .15)
       orb(eye, black, 0, .01, .28, .065, .08, .035)
       orb(eye, white, s * -.02, .045, .31, .02)
-      orb(perch(all, s * .5, .55, .66, .16), paint('#ff9fb6', 10, .2), 0, 0, 0, .09, .06, .02)
+      orb(perch(all, s * .38, .72, .58, .14), paint('#ff9fb6', 10, .2), 0, 0, 0, .09, .06, .02)
     }
   },
   mushroom(all) {
-    const red = paint('#d8403c', 70, .12, { side: 2 }, 'gloss'), cream = paint('#fff3dd', 20, .2), g = top(all, 0, .86, .02)
-    g.rotation.set(-.1, 0, .1)
+    const red = paint('#d8403c', 70, .12, { side: 2 }, 'gloss'), cream = paint('#fff3dd', 20, .2), g = top(all, .82, 0, 1.07)
+    g.rotation.set(-.06, 0, .07)
     lathe(g, red, [[.98, 0], [.94, .24], [.72, .52], [.4, .68], [0, .73]])
     lathe(g, cloth('#efe0c2'), [[.98, 0], [.6, .04], [.3, .1]])
     for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; tube(g, [v3(Math.sin(a) * .34, .08, Math.cos(a) * .34), v3(Math.sin(a) * .66, .025, Math.cos(a) * .66), v3(Math.sin(a) * .96, -.005, Math.cos(a) * .96)], .012, cream) }

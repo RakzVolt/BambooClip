@@ -12,6 +12,7 @@ import './base.css'
 import './fx.css'
 import './fonts.css'
 import './sections.css'
+import './grove/grove.css'
 import App from './App'
 import { applyTheme, currentTheme } from './theme'
 

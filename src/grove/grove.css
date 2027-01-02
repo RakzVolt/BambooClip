@@ -1,0 +1,91 @@
+/* ── the grove ── colours first: a day sky and a night sky, both from the theme */
+:root{--sky-a:color-mix(in srgb,var(--p4) 55%,var(--p5));--sky-b:var(--p5);--orb:#fff3c4;--far:color-mix(in srgb,var(--p3) 38%,var(--p5));--mid:color-mix(in srgb,var(--p3) 58%,var(--p4));--near:var(--p3);--stem:color-mix(in srgb,var(--p3) 55%,var(--p4));--ring:var(--p2);--leaf-a:var(--p3);--leaf-b:color-mix(in srgb,var(--p3) 45%,var(--p4));--leaf-c:var(--p2);--water:color-mix(in srgb,var(--p4) 55%,var(--p5))}
+:root[data-theme=dark],:root[data-event=eve],:root[data-event=party]{--sky-a:var(--p0);--sky-b:var(--p2);--orb:var(--p5);--far:color-mix(in srgb,var(--p3) 55%,var(--p1));--mid:var(--p2);--near:var(--p1);--stem:color-mix(in srgb,var(--p3) 70%,var(--p4));--ring:var(--p4);--leaf-a:var(--p3);--leaf-b:color-mix(in srgb,var(--p4) 60%,var(--p3));--leaf-c:var(--p2);--water:color-mix(in srgb,var(--p3) 40%,var(--p1))}
+.art{display:block;overflow:visible}
+.art .lf.a{fill:var(--leaf-a)}.art .lf.b{fill:var(--leaf-b)}.art .lf.c{fill:var(--leaf-c)}
+.art .rib{fill:none;stroke:var(--p5);stroke-width:1.1;opacity:.45;stroke-linecap:round}.art .vein{fill:none;stroke:var(--p5);stroke-width:.55;opacity:.3;stroke-linecap:round}
+.art .twig{fill:none;stroke:var(--leaf-a);stroke-width:2.5;stroke-linecap:round}
+.art .cane{fill:var(--stem)}.art .joint{fill:var(--ring)}.art .bloom{fill:var(--p5);opacity:.28}.art .grain{fill:none;stroke:var(--p5);stroke-width:.8;opacity:.22}.art .scar{fill:none;stroke:var(--p0);stroke-width:1.2;opacity:.35}
+.art .fur{fill:#fbfdf8}.art .ink{fill:#18241f}.art .ear-in{fill:#5a3d42}.art .blush{fill:#ff8fa3;opacity:.55}.art .iris{fill:#8a4f1c}.art .pupil{fill:#0d0a08}.art .glint{fill:#fff}
+.art .lid,.art .mouth,.art .toe{fill:none;stroke-width:2;stroke-linecap:round}.art .lid{stroke:#fbfdf8}.art .mouth{stroke:#18241f;stroke-width:1.6}.art .toe{stroke:#000;stroke-width:1;opacity:.5}
+.art .far{fill:var(--far)}.art .mid{fill:var(--mid)}.art .near{fill:var(--near)}.art .pond{fill:var(--water)}.art .ripple{stroke:var(--p5);stroke-width:1.8;stroke-linecap:round;fill:none;opacity:.6}.art .rock{fill:color-mix(in srgb,var(--p2) 60%,#8a948c)}.art .tuft{fill:var(--leaf-a)}.art .snow{fill:var(--p5);opacity:.85}
+
+/* moon gate behind the panda */
+.moon.gate{width:min(98%,480px);top:30px;background:none;box-shadow:none;border-radius:50%}
+.moon.gate::after{inset:-7%}
+.gate-art{width:100%;height:100%}
+.moon.gate,.vine{will-change:transform}
+.gate-art>g[clip-path]>svg{overflow:hidden}
+.sky-a{stop-color:var(--sky-a)}.sky-b{stop-color:var(--sky-b)}.glow-a{stop-color:var(--orb);stop-opacity:.75}.glow-b{stop-color:var(--orb);stop-opacity:0}
+.gate-art .orb{fill:var(--orb)}.gate-art .night{display:none}.gate-art .star{fill:var(--p5)}.gate-art .crater{fill:var(--p4);opacity:.45}
+:root[data-theme=dark] .gate-art .night,:root[data-event=eve] .gate-art .night,:root[data-event=party] .gate-art .night{display:inline}
+.gate-art .cloud{fill:var(--p5);opacity:.85}:root[data-theme=dark] .gate-art .cloud{opacity:.14}
+.gate-art .mist{fill:var(--p5);opacity:.4}:root[data-theme=dark] .gate-art .mist{opacity:.08}
+.gate-art .wall{fill:#9c4a3c}.gate-art .roof{fill:var(--p1)}.gate-art .tile{fill:none;stroke:var(--p4);stroke-width:.8;opacity:.6}.gate-art .post{stroke:var(--p1);stroke-width:2}.gate-art .win{fill:#ffdf8a}.gate-art .step{fill:var(--p2)}
+.gate-art .pine{fill:var(--p2);opacity:.8}.gate-art .birds{fill:none;stroke:var(--p2);stroke-width:1.5;stroke-linecap:round;opacity:.65}.gate-art .gully{fill:none;stroke:var(--p2);stroke-width:1.4;opacity:.25;stroke-linecap:round}
+.gate-art .bank{fill:var(--p2);opacity:.6}.gate-art .reflect{fill:var(--orb);opacity:.6}.gate-art .koi{fill:#f58a3c}.gate-art .koi .spot{fill:#fff4e6}
+.gate-art .pad{fill:var(--leaf-b)}.gate-art .pad+.vein{stroke-width:.9}.gate-art .lotus{fill:#ffc2d1;stroke:#e87996;stroke-width:.8}.gate-art .lotus circle{fill:#ffd166;stroke:none}
+.gate-art .moss{fill:var(--leaf-b)}.gate-art .crack{fill:none;stroke:#000;stroke-width:1;opacity:.35}
+.gate-art .brick{fill:none;stroke:var(--p0);stroke-width:16;stroke-dasharray:1.5 27.7;opacity:.45}
+.gate-art .frame{fill:none;stroke:var(--p2);stroke-width:16}.gate-art .frame-line{fill:none;stroke:var(--p4);stroke-width:2}
+.gate-art .studs{fill:none;stroke:var(--p5);stroke-width:4;stroke-dashoffset:14.6;stroke-linecap:round;stroke-dasharray:.1 29.2}
+
+/* behind the page */
+.scenery .grove{position:absolute;bottom:-10px;height:100vh;width:260px;fill:initial;opacity:.5}
+.scenery .grove.left{left:-46px}.scenery .grove.right{right:-46px}.grove .back{opacity:.45}
+.scenery>.ridge{position:absolute;left:0;bottom:-2px;width:100%;height:18vh;opacity:.4}
+.vine{position:absolute;top:-36px;width:clamp(150px,22vw,300px);opacity:.85;transform-origin:0 0;animation:sway-v 7s ease-in-out infinite alternate}
+.vine.left{left:-14px}.vine.right{right:-14px;transform-origin:100% 0;animation-delay:-3.5s}.vine.right svg{transform:scaleX(-1)}
+@keyframes sway-v{from{rotate:-2.5deg}to{rotate:3.5deg}}
+.fall{position:absolute;top:-24px;width:22px;height:10px;border-radius:100% 0;background:var(--leaf-b);opacity:.8;animation:fall-leaf var(--d) var(--w) linear infinite}
+@keyframes fall-leaf{0%{transform:translate(0,0) rotate(0) scale(var(--s))}25%{transform:translate(38px,27vh) rotate(130deg) scale(var(--s))}50%{transform:translate(-14px,54vh) rotate(220deg) scale(var(--s))}75%{transform:translate(32px,80vh) rotate(330deg) scale(var(--s))}100%{transform:translate(0,108vh) rotate(460deg) scale(var(--s))}}
+.fire-fly{display:none;position:absolute;width:6px;height:6px;border-radius:50%;background:#eaffb0;box-shadow:0 0 10px 3px #d8ff7a99;animation:fly-glow var(--d) var(--w) ease-in-out infinite}
+:root[data-theme=dark] .fire-fly{display:block}
+@keyframes fly-glow{0%,100%{transform:translate(0,0);opacity:.15}35%{transform:translate(18px,-22px);opacity:1}70%{transform:translate(-16px,-8px);opacity:.4}}
+
+/* between the sections */
+.ridge-band{margin:8px 0 22px}.ridge-band svg{width:100%;height:clamp(96px,14vw,140px)}.ridge-band .near{fill:var(--mid)}.ridge-band.flip>svg{transform:scaleX(-1)}
+.ridge-band~h2{margin-bottom:6px}
+.sprig{width:200px;height:24px;margin:0 0 22px}
+.how li,.kd,.qa-col>div{position:relative}
+.how li::after,.kd::after{content:"";position:absolute;top:-16px;right:-8px;width:46px;height:30px;pointer-events:none;background:var(--leaf-b);clip-path:path("M2 24C12 8 28 2 46 2C36 18 20 26 2 24Z M4 26C14 24 26 26 34 30C22 32 10 31 4 26Z");rotate:-8deg;transition:rotate .4s cubic-bezier(.34,1.8,.64,1),scale .4s}
+.how li:hover::after,.kd:hover::after{rotate:12deg;scale:1.25}
+.go{position:relative;overflow:hidden;isolation:isolate}
+.go::after{content:"";position:absolute;top:0;bottom:0;left:0;width:34%;background:linear-gradient(100deg,transparent,color-mix(in srgb,var(--p4) 55%,transparent),transparent);transform:translateX(-140%) skewX(-18deg);animation:go-shine 4.5s 1.5s ease-in-out infinite;pointer-events:none;z-index:-1}
+@keyframes go-shine{0%{transform:translateX(-140%) skewX(-18deg)}30%,100%{transform:translateX(420%) skewX(-18deg)}}
+
+/* the end of the page */
+.grove-foot .foot-scene{position:relative;width:100%;margin-top:8px}
+.grove-foot .foot-scene>svg{width:100%;height:clamp(190px,32vw,320px)}
+.foot-scene{--far:color-mix(in srgb,var(--p3) 45%,var(--p0));--mid:var(--p2);--stem:var(--p3);--ring:var(--p4);--leaf-a:var(--p3);--leaf-b:var(--p4);--leaf-c:var(--p2);--water:color-mix(in srgb,var(--p3) 35%,var(--p0))}
+.foot-scene .rock{fill:var(--p1)}.snooze{font:700 20px 'Caveat',cursive;fill:var(--p5)}
+.snooze text{animation:snooze 3s ease-in-out infinite;opacity:0}.snooze text:nth-child(2){animation-delay:.6s}.snooze text:nth-child(3){animation-delay:1.2s}
+@keyframes snooze{30%,60%{opacity:1}}
+.lamp{position:absolute;top:-6px;width:clamp(30px,6vw,46px);transform-origin:50% 0;animation:sway-v 4s ease-in-out infinite alternate}
+.lamp .paper{fill:#ffce6a;stroke:#ffb84d66;stroke-width:6}.lamp .cap{fill:var(--p4)}.lamp .ribs{fill:none;stroke:#b5762a;stroke-width:1.2}.lamp .twig{stroke:var(--p4)}
+.foot-scene .fire-fly{display:block}.foot-scene .fall{animation-name:fall-short;top:0}
+@keyframes fall-short{from{transform:translate(0,0) rotate(0) scale(var(--s));opacity:0}15%,80%{opacity:.8}to{transform:translate(40px,270px) rotate(320deg) scale(var(--s));opacity:0}}
+.foot-scene:not([data-on]) *,.ridge-band:not([data-on]) *{animation-play-state:paused!important}
+
+@media (max-width:759px){.moon.gate{width:min(86%,330px);top:46px}.scenery .grove{width:150px;opacity:.2}.vine{width:130px;opacity:.6}.scenery .fall:nth-of-type(n+5),.scenery .fire-fly:nth-of-type(n+18){display:none}}
+/* nothing moves while the page is being scrolled, or where frames are already short */
+.scrolling :is(.vine,.fall,.fire-fly,.go::after){animation-play-state:paused}
+:root[data-lite] :is(.vine,.fire-fly,.go::after){animation:none}
+:root[data-lite] .scenery .fall{display:none}
+:root[data-event] .scenery :is(.vine,.fall,.fire-fly){display:none}
+
+/* ---- idle life: everything stops while it is off screen */
+.gate-wrap{position:relative;width:100%;height:100%}.gate-art.layer{position:absolute;inset:0;pointer-events:none;will-change:transform}
+.clouds{animation:drift-c 16s ease-in-out infinite alternate}@keyframes drift-c{from{transform:translateX(-3%)}to{transform:translateX(4%)}}
+.flock{animation:flock 11s ease-in-out infinite alternate}@keyframes flock{from{transform:translate(-2%,1%)}50%{transform:translate(8%,-3%)}to{transform:translate(20%,1%)}}
+.koi-swim{animation:swim 7s ease-in-out infinite alternate}.koi-swim.b{animation-duration:9s;animation-delay:-4s}@keyframes swim{from{transform:translateX(-4%)}50%{transform:translate(2%,.8%)}to{transform:translateX(7%)}}
+.sway-tl{transform-origin:12% 14%;animation:rustle 5s ease-in-out infinite alternate}.sway-br{transform-origin:88% 86%;animation:rustle 6s -2s ease-in-out infinite alternate}@keyframes rustle{from{transform:rotate(-1.6deg)}to{transform:rotate(2.2deg)}}
+:is(.ridge-band,.foot-scene) .sway{animation:rustle 4.5s ease-in-out infinite alternate;transform-origin:0 0}
+:is(.ridge-band,.foot-scene) g:nth-of-type(even)>.sway{animation-duration:6s;animation-delay:-2.5s}
+.art .ear{animation:ear 5s ease-in-out infinite}@keyframes ear{0%,86%,100%{rotate:0deg}90%{rotate:-11deg}94%{rotate:7deg}}
+.art .eye{transform-box:fill-box;transform-origin:center;animation:blink 4.2s infinite}@keyframes blink{0%,93%,100%{scale:1 1}96%{scale:1 .1}}
+.art .peek{animation:peek 6s ease-in-out infinite}@keyframes peek{0%,30%,100%{transform:translate(0,0) rotate(0)}45%{transform:translate(0,-7px) rotate(-5deg)}70%{transform:translate(0,-5px) rotate(5deg)}}
+.art .doze{animation:doze 3.4s ease-in-out infinite alternate}@keyframes doze{to{transform:translate(0,2.500px) scale(1.025)}}
+.gate-wrap:not([data-on]) *,.scrolling .gate-wrap *{animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce){.gate-wrap *,.ridge-band *,.foot-scene *{animation:none!important}}
+:root[data-lite] :is(.clouds,.flock,.koi-swim,.sway-tl,.sway-br,.sway){animation:none!important}

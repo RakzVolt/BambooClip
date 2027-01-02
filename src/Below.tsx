@@ -2,8 +2,15 @@ import { useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, type Variants } from 'motion/react'
 import { Icon, Reveal, type IconName } from './ui'
 import Deco from './Deco'
+import VideoPlayer from './result/VideoPlayer'
+import './result/result.css'
+import './more.css'
+import { FootScene, Ridge, Sprig } from './grove/Scenes'
 
-const rise: Variants = { hidden: { opacity: 0, y: 34, scale: .96 }, show: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 120, damping: 16 } } }
+const spring = { type: 'spring', stiffness: 110, damping: 15 } as const
+// cards swing up into place, as if they were lying on the ground
+const rise: Variants = { hidden: { opacity: 0, y: 70, rotateX: -38, scale: .9, transformPerspective: 900 }, show: { opacity: 1, y: 0, rotateX: 0, scale: 1, transformPerspective: 900, transition: spring } }
+const side: Variants = { hidden: (n: number) => ({ opacity: 0, x: n % 2 ? 90 : -90, rotate: n % 2 ? 5 : -5 }), show: { opacity: 1, x: 0, rotate: 0, transition: spring } }
 const group = (gap: number) => ({ initial: 'hidden', whileInView: 'show', viewport: { once: true, amount: .15 }, variants: { show: { transition: { staggerChildren: gap } } } }) as const
 
 const shot = {
@@ -34,11 +41,39 @@ const faq: [IconName, string, string][] = [
   ['share', 'Can I use the videos anywhere?', 'The video still belongs to the person who made it. Ask them before you post it again.'],
 ]
 
-export default function Below({ onAsk, onTop }: { onAsk: () => void; onTop: () => void }) {
+const extras: [IconName, string, string][] = [
+  ['spark', 'HD you can choose', 'Pick the sharpest version TikTok has, or a smaller file to save data.'],
+  ['photo', 'Live Photos that move', 'Save a Live Photo as MP4 or GIF, or keep just the still picture.'],
+  ['music', 'Sound on its own', 'Listen first, then save the audio as an MP3.'],
+  ['copy', 'Caption without hashtags', 'One tap copies the words and leaves the tags behind.'],
+  ['link', 'Messy links are fine', 'Paste the whole share message. The link is picked out for you.'],
+  ['heart', 'Nothing to sign up for', 'No account and no app. Open the page and paste.'],
+]
+
+export type Play = 'bamboo' | 'trick' | 'jump' | 'wardrobe'
+const toys: [Play, IconName, string, string, string][] = [
+  ['bamboo', 'staff', 'Bamboo stunts', 'Five of them: windmill, toss, helicopter, vault and swordsman.', 'Do a stunt'],
+  ['trick', 'music', 'Little tricks', 'Leave him alone and he finds things to do. Or ask for one.', 'Show a trick'],
+  ['wardrobe', 'shirt', 'Wardrobe', 'Hats, glasses, neckwear and more. He keeps what you pick.', 'Dress him up'],
+]
+
+export default function Below({ onAsk, onTop, onPlay, note }: { onAsk: () => void; onTop: () => void; onPlay: (what: Play) => void; note: (t: string, i?: IconName) => void }) {
   const [asked, setAsked] = useState(0)
   return <>
+    <section id="tutorial">
+      <Ridge flip />
+      <Reveal text="Watch how it works" />
+      <Sprig />
+      <motion.figure className="tut" {...group(.1)}>
+        <motion.div variants={rise}><VideoPlayer src="/tutorial.mp4" poster="/tutorial.jpg" note={note} /></motion.div>
+        <motion.figcaption variants={rise}>Recorded on this site with a sample video, so you see the real buttons.</motion.figcaption>
+      </motion.figure>
+    </section>
+
     <section id="how">
+      <Ridge />
       <Reveal text="How to download" />
+      <Sprig />
       <motion.ol className="how" {...group(.18)}>
         {steps.map(([art, title, text], n) => <motion.li key={art} variants={rise}>
           <Deco />
@@ -51,7 +86,9 @@ export default function Below({ onAsk, onTop }: { onAsk: () => void; onTop: () =
     </section>
 
     <section>
+      <Ridge flip />
       <Reveal text="What you can save" />
+      <Sprig />
       <motion.div className="kd-grid" {...group(.14)}>
         <Kind name="video" icon="video" title="Video" text="MP4 without the watermark, in HD when TikTok has it.">
           <div className="kd-screen"><i /><span /></div><b>HD</b>
@@ -66,7 +103,37 @@ export default function Below({ onAsk, onTop }: { onAsk: () => void; onTop: () =
     </section>
 
     <section>
+      <Ridge />
+      <Reveal text="Small things that help" />
+      <Sprig />
+      <motion.ul className="extras" {...group(.07)}>
+        {extras.map(([icon, title, text], n) => <motion.li key={title} custom={n} variants={side}>
+          <Deco />
+          <b><Icon name={icon} /></b>
+          <div><h3>{title}</h3><p>{text}</p></div>
+        </motion.li>)}
+      </motion.ul>
+    </section>
+
+    <section>
+      <Ridge flip />
+      <Reveal text="Play with the panda" />
+      <Sprig />
+      <motion.div className="toys" {...group(.12)}>
+        {toys.map(([what, icon, title, text, label]) => <motion.article key={what} variants={rise}>
+          <Deco />
+          <div className={`toy toy-${what}`} aria-hidden="true"><i /><Icon name={icon} /></div>
+          <h3>{title}</h3>
+          <p>{text}</p>
+          <button type="button" onClick={() => onPlay(what)}>{label}</button>
+        </motion.article>)}
+      </motion.div>
+    </section>
+
+    <section>
+      <Ridge />
       <Reveal text="Questions people ask" />
+      <Sprig />
       <motion.div className="qa" {...group(.08)}>
         {[0, 1].map(col => <div key={col} className="qa-col">
           {faq.map(([icon, q, a], n) => n % 2 !== col ? null : <motion.div key={q} className={asked === n ? 'open' : ''} variants={rise}>
@@ -80,18 +147,11 @@ export default function Below({ onAsk, onTop }: { onAsk: () => void; onTop: () =
 
     <motion.footer className="grove-foot" {...group(.12)}>
       <Deco />
-      <i className="gf-moon" aria-hidden="true" />
-      <svg className="gf-bamboo" viewBox="0 0 400 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-        {[[14, 30], [40, 80], [70, 130], [330, 120], [362, 55], [388, 96]].map(([x, y]) => <g key={x}>
-          <path d={`M${x} 200V${y}`} style={{ stroke: 'var(--p3)' }} strokeWidth="9" strokeLinecap="round" />
-          <path d={`M${x} 200V${y}`} style={{ stroke: 'var(--p0)' }} strokeWidth="9" strokeDasharray="3 33" />
-          <path d={`M${x} ${y! + 14}q18-16 34-10q-14 14-34 10M${x} ${y! + 44}q-18-14-34-6q14 13 34 6`} style={{ fill: 'var(--p4)' }} />
-        </g>)}
-      </svg>
       <motion.img src="/favicon.svg" alt="" width="92" height="92" variants={rise} />
       <motion.strong variants={rise}>BambooClip</motion.strong>
       <motion.p variants={rise}>Only save videos you made or have permission to use.</motion.p>
       <motion.button type="button" variants={rise} onClick={onTop}><Icon name="chev" />Back to the top</motion.button>
+      <FootScene />
     </motion.footer>
   </>
 }

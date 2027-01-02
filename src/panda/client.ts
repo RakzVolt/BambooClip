@@ -143,7 +143,7 @@ export function mountPanda(host: HTMLElement, done: (ok: boolean) => void): Pand
     else calls.push(m)
   }
   return {
-    ready, feel: call('feel'), cycle: call('cycle'), wave: call('wave'), jump: call('jump'), trick: call('trick'), watch: call('watch'), release: call('release'), dress: call('dress'),
+    ready, feel: call('feel'), cycle: call('cycle'), wave: call('wave'), acro: call('acro'), jump: call('jump'), trick: call('trick'), watch: call('watch'), release: call('release'), dress: call('dress'),
     dispose: () => { send({ kind: 'dispose' }); stop.abort(); worker?.terminate(); canvas?.remove() },
   }
 }
